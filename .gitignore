@@ -1,0 +1,9 @@
+node_modules/
+dist/
+public/cmaps/
+public/standard_fonts/
+coverage/
+.DS_Store
+*.log
+.env
+.env.*

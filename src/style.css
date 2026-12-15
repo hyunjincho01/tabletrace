@@ -1,0 +1,74 @@
+:root {
+  --text: #1d1d1f;
+  --muted: #6b6b70;
+  --line: #d9d9de;
+  --bg: #fafafa;
+  --accent: #1f5fbf;
+  --warn: #fff1c2;
+  --select: rgba(31, 95, 191, 0.18);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+[hidden] { display: none !important; }
+
+.bar { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: #fff; }
+.bar h1 { font-size: 16px; margin: 0; }
+.nav { display: flex; align-items: center; gap: 6px; }
+.bar > .button { margin-left: auto; }
+
+button, .button, select {
+  font: inherit; color: var(--text); background: #fff; border: 1px solid var(--line);
+  border-radius: 6px; padding: 5px 12px; cursor: pointer;
+}
+button:hover, .button:hover { border-color: #b5b5bb; }
+button:disabled { opacity: 0.5; cursor: default; }
+.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.primary:hover { border-color: var(--accent); filter: brightness(1.08); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.link { color: var(--accent); text-decoration: underline; cursor: pointer; }
+.muted { color: var(--muted); font-size: 13px; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.empty { flex: 1; display: grid; place-items: center; padding: 24px; }
+.drop { width: min(560px, 100%); padding: 48px 24px; text-align: center; border: 2px dashed var(--line); border-radius: 10px; background: #fff; }
+.drop.over { border-color: var(--accent); }
+.drop-title { font-size: 18px; margin: 0 0 4px; }
+
+.work { flex: 1; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); min-height: 0; }
+.pane { padding: 12px 16px; overflow: auto; }
+.page-pane { border-right: 1px solid var(--line); }
+.hint { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.page-wrap { position: relative; display: inline-block; border: 1px solid var(--line); background: #fff; }
+#pageCanvas { display: block; }
+.overlay { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+.overlay .area { fill: rgba(31, 95, 191, 0.05); stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+.overlay .divider { stroke: var(--accent); stroke-width: 1.2; pointer-events: none; }
+.overlay .handle { stroke: transparent; stroke-width: 10; cursor: ew-resize; }
+.overlay .handle:hover + .divider, .overlay .divider.active { stroke-width: 2.4; }
+.overlay .hit { fill: var(--select); stroke: var(--accent); stroke-width: 0.6; pointer-events: none; }
+.overlay .warn { fill: rgba(230, 160, 0, 0.18); pointer-events: none; }
+
+.summary { margin: 10px 0 6px; }
+.message { margin: 6px 0; padding: 8px 10px; background: var(--warn); border-radius: 6px; }
+.table-scroll { overflow: auto; max-height: 45vh; border: 1px solid var(--line); background: #fff; }
+#preview { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+#preview td { border: 1px solid #ececef; padding: 3px 8px; white-space: nowrap; cursor: pointer; }
+#preview tr:first-child td { font-weight: 600; }
+#preview td.flag { background: var(--warn); }
+#preview td.selected { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.export { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.export legend { padding: 0 4px; font-weight: 600; }
+.export label { display: block; margin: 4px 0; }
+.export .row { margin-top: 8px; }
+.export p { margin: 2px 0 0; }
+
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: 90vw; margin: 0; padding: 10px 14px; background: #2b2b2e; color: #fff; border-radius: 8px; }
+
+@media (max-width: 860px) {
+  .work { grid-template-columns: 1fr; }
+  .page-pane { border-right: 0; border-bottom: 1px solid var(--line); }
+}

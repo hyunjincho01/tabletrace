@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Turn tables in PDFs into CSV in your browser and check every cell against the page. Files never leave your computer." />
+    <title>TableTrace — PDF tables to CSV</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <h1>TableTrace</h1>
+      <div id="fileNav" class="nav" hidden>
+        <select id="fileSelect" aria-label="File"></select>
+        <button id="prevPage" aria-label="Previous page">‹</button>
+        <span id="pageLabel"></span>
+        <button id="nextPage" aria-label="Next page">›</button>
+      </div>
+      <label class="button primary" for="fileInput">Open PDFs</label>
+      <input id="fileInput" type="file" accept="application/pdf,.pdf" multiple hidden />
+    </header>
+
+    <main id="empty" class="empty">
+      <div id="dropZone" class="drop">
+        <p class="drop-title">Drop PDF files here</p>
+        <p>or <label for="fileInput" class="link">choose files</label></p>
+        <p class="muted">Files stay on your computer. Works with PDFs that contain text, not scanned images.</p>
+      </div>
+    </main>
+
+    <main id="work" class="work" hidden>
+      <section class="pane page-pane">
+        <p class="hint">Drag to mark the table. Click inside it to add a column divider. Drag a divider to move it, double-click to remove it.</p>
+        <div id="pageWrap" class="page-wrap">
+          <canvas id="pageCanvas"></canvas>
+          <svg id="overlay" class="overlay"></svg>
+        </div>
+      </section>
+
+      <section class="pane table-pane">
+        <div class="row">
+          <button id="detect">Find columns</button>
+          <button id="clearArea">Use whole page</button>
+          <button id="clearColumns">Remove dividers</button>
+        </div>
+        <p id="summary" class="summary"></p>
+        <p id="pageMessage" class="message" hidden></p>
+        <div class="table-scroll"><table id="preview"></table></div>
+
+        <fieldset class="export">
+          <legend>Export all pages</legend>
+          <label><input type="checkbox" id="optHeader" checked /> First row is a header (repeats on later pages are removed)</label>
+          <label><input type="checkbox" id="optSource" /> Add file name and page number columns</label>
+          <label><input type="checkbox" id="optBom" checked /> Make it open correctly in Excel</label>
+          <div class="row">
+            <button id="download" class="primary">Download CSV</button>
+            <span id="exportStatus" class="muted"></span>
+          </div>
+        </fieldset>
+
+        <fieldset class="export">
+          <legend>Reuse this layout</legend>
+          <p class="muted">Save the table area and dividers, then load them next time you get the same kind of PDF.</p>
+          <div class="row">
+            <button id="saveLayout">Save layout</button>
+            <label class="button" for="layoutInput">Load layout</label>
+            <input id="layoutInput" type="file" accept=".json,application/json" hidden />
+          </div>
+        </fieldset>
+      </section>
+    </main>
+
+    <p id="toast" class="toast" role="alert" hidden></p>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
