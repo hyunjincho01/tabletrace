@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTable, detectColumns, mergePages, parseLayout, toCSV, type Word } from "../src/extract";
+import { buildTable, detectColumns, mergePages, neutralizeFormula, parseLayout, toCSV, type Word } from "../src/extract";
 
 const w = (text: string, x0: number, top: number, width = text.length * 5): Word => ({
   text, x0, x1: x0 + width, top, bottom: top + 10,
@@ -93,5 +93,26 @@ describe("parseLayout", () => {
   });
   it("explains what is wrong with a bad file", () => {
     expect(() => parseLayout('{"hello":1}')).toThrow(/not a TableTrace layout/);
+  });
+});
+
+describe("neutralizeFormula", () => {
+  it("stops spreadsheet formulas from running", () => {
+    expect(neutralizeFormula('=HYPERLINK("http://x")')).toBe(`'=HYPERLINK("http://x")`);
+    expect(neutralizeFormula("@SUM(A1)")).toBe("'@SUM(A1)");
+    expect(neutralizeFormula("+82-10-1234")).toBe("'+82-10-1234");
+  });
+  it("leaves numbers and normal text alone", () => {
+    for (const v of ["-12.50", "+3%", "1,234.00", "Rent", ""]) expect(neutralizeFormula(v)).toBe(v);
+  });
+});
+
+describe("sparse rows", () => {
+  it("flags a row that fills half of four columns", () => {
+    const rows: Word[] = [];
+    for (let r = 0; r < 4; r++) [10, 100, 200, 300].forEach((x) => rows.push(w("v", x, r * 20)));
+    rows.push(w("wrap", 100, 80), w("x", 300, 80));
+    const t = buildTable(rows, null, [50, 150, 250]);
+    expect(t.rows[4][1].flags).toContain("sparse-row");
   });
 });

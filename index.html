@@ -17,21 +17,24 @@
         <span id="pageLabel"></span>
         <button id="nextPage" aria-label="Next page">›</button>
       </div>
-      <label class="button primary" for="fileInput">Open PDFs</label>
+      <div class="actions">
+        <button id="closeFile" hidden>Close this file</button>
+        <button id="openButton" class="primary">Open PDFs</button>
+      </div>
       <input id="fileInput" type="file" accept="application/pdf,.pdf" multiple hidden />
     </header>
 
     <main id="empty" class="empty">
       <div id="dropZone" class="drop">
         <p class="drop-title">Drop PDF files here</p>
-        <p>or <label for="fileInput" class="link">choose files</label></p>
+        <p>or <button id="openLink" class="link">choose files</button> · <button id="sample" class="link">try a sample statement</button></p>
         <p class="muted">Files stay on your computer. Works with PDFs that contain text, not scanned images.</p>
       </div>
     </main>
 
     <main id="work" class="work" hidden>
       <section class="pane page-pane">
-        <p class="hint">Drag to mark the table. Click inside it to add a column divider. Drag a divider to move it, double-click to remove it.</p>
+        <p class="hint">The table area is found automatically. To change it, drag a box around the table. Click inside it to add a column divider; drag a divider to move it; double-click a divider to remove it.</p>
         <div id="pageWrap" class="page-wrap">
           <canvas id="pageCanvas"></canvas>
           <svg id="overlay" class="overlay"></svg>
@@ -41,7 +44,7 @@
       <section class="pane table-pane">
         <div class="row">
           <button id="detect">Find columns</button>
-          <button id="clearArea">Use whole page</button>
+          <button id="autoArea">Find table automatically</button>
           <button id="clearColumns">Remove dividers</button>
         </div>
         <p id="summary" class="summary"></p>
@@ -64,13 +67,16 @@
           <p class="muted">Save the table area and dividers, then load them next time you get the same kind of PDF.</p>
           <div class="row">
             <button id="saveLayout">Save layout</button>
-            <label class="button" for="layoutInput">Load layout</label>
+            <button id="loadLayout">Load layout</button>
             <input id="layoutInput" type="file" accept=".json,application/json" hidden />
           </div>
         </fieldset>
       </section>
     </main>
 
+    <footer class="foot muted">
+      Open source (MIT) · <a href="https://github.com/hyunjincho01/tabletrace">Source code</a> · Uses <a href="./third-party/pdfjs-LICENSE.txt">PDF.js (Apache-2.0)</a>
+    </footer>
     <p id="toast" class="toast" role="alert" hidden></p>
     <script type="module" src="/src/main.ts"></script>
   </body>

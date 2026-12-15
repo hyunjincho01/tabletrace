@@ -7,6 +7,7 @@ Items move up only when users ask for them in issues. Nothing here is promised.
 - **Merge wrapped lines**: option to join a highlighted short row into the row above (common in descriptions that wrap).
 - **Excel (.xlsx) export** with numbers stored as numbers.
 - **Skip pages**: choose a page range for export.
+- **Korean interface** and keyboard controls for dividers.
 
 ## Later
 

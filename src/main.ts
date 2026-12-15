@@ -1,7 +1,7 @@
 import { GlobalWorkerOptions, getDocument, type PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import {
-  buildTable, detectColumns, mergePages, parseLayout, toCSV,
+  buildTable, detectColumns, mergePages, parseLayout, suggestRegion, toCSV,
   type Layout, type PageResult, type Region, type Table, type Word,
 } from "./extract";
 import { pageWords, type PdfPage } from "./pdf-words";
@@ -9,7 +9,7 @@ import { pageWords, type PdfPage } from "./pdf-words";
 GlobalWorkerOptions.workerSrc = workerUrl;
 
 interface PageData { words: Word[]; width: number; height: number }
-interface OpenFile { name: string; doc: PDFDocumentProxy; pages: Map<number, PageData> }
+interface OpenFile { name: string; size: number; doc: PDFDocumentProxy; pages: Map<number, PageData> }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const SVG = "http://www.w3.org/2000/svg";
@@ -26,10 +26,17 @@ const state = {
 // ---------- loading ----------
 
 async function openFiles(list: FileList | File[]) {
-  const pdfs = [...list].filter((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
+  const all = [...list];
+  const pdfs = all.filter((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
   if (pdfs.length === 0) return toast("Those files aren't PDFs. Choose files ending in .pdf.");
+  const notes: string[] = [];
+  if (pdfs.length < all.length) notes.push(`Skipped ${all.length - pdfs.length} file(s) that aren't PDFs.`);
   const opened: OpenFile[] = [];
   for (const f of pdfs) {
+    if (state.files.some((o) => o.name === f.name && o.size === f.size)) {
+      notes.push(`${f.name} is already open.`);
+      continue;
+    }
     try {
       const doc = await getDocument({
         data: new Uint8Array(await f.arrayBuffer()),
@@ -38,27 +45,42 @@ async function openFiles(list: FileList | File[]) {
         cMapPacked: true,
         standardFontDataUrl: "./standard_fonts/",
       }).promise;
-      opened.push({ name: f.name, doc, pages: new Map() });
+      opened.push({ name: f.name, size: f.size, doc, pages: new Map() });
     } catch (err) {
       const name = (err as { name?: string })?.name;
-      toast(name === "PasswordException"
+      notes.push(name === "PasswordException"
         ? `${f.name} is password-protected. Remove the password in your PDF viewer, then open it again.`
         : `Couldn't open ${f.name}. It may be damaged or not a real PDF.`);
     }
   }
+  if (notes.length) toast(notes.join(" "));
   if (opened.length === 0) return;
-  const firstLoad = state.files.length === 0;
+  // Show the first file that was just opened.
+  state.fileIndex = state.files.length;
+  state.page = 1;
   state.files.push(...opened);
-  if (firstLoad) {
-    state.fileIndex = 0;
-    state.page = 1;
-  }
   $("empty").hidden = true;
   $("work").hidden = false;
   $("fileNav").hidden = false;
+  $("closeFile").hidden = false;
   renderFileSelect();
   await showPage();
-  if (firstLoad && state.layout.columns.length === 0) detect();
+  if (state.layout.columns.length === 0) detect();
+}
+
+function closeFile() {
+  state.files.splice(state.fileIndex, 1)[0]?.doc.cleanup();
+  if (state.files.length === 0) {
+    $("work").hidden = true;
+    $("fileNav").hidden = true;
+    $("closeFile").hidden = true;
+    $("empty").hidden = false;
+    return;
+  }
+  state.fileIndex = Math.min(state.fileIndex, state.files.length - 1);
+  state.page = 1;
+  renderFileSelect();
+  showPage();
 }
 
 async function loadPage(file: OpenFile, n: number): Promise<PageData> {
@@ -104,10 +126,16 @@ function currentPage(): PageData | undefined {
   return state.files[state.fileIndex]?.pages.get(state.page);
 }
 
+/** The table area for a page: the one the user marked, or one found automatically. */
+function areaFor(data: PageData): Region | null {
+  return state.layout.region ?? suggestRegion(data.words);
+}
+
 function refresh() {
   const data = currentPage();
   if (!data) return;
-  state.table = buildTable(data.words, state.layout.region, state.layout.columns);
+  state.table = buildTable(data.words, areaFor(data), state.layout.columns);
+  $("exportStatus").textContent = "";
   drawOverlay(data);
   renderTable(data);
 }
@@ -120,8 +148,11 @@ function el<K extends keyof SVGElementTagNameMap>(name: K, attrs: Record<string,
 
 function drawOverlay(data: PageData) {
   overlay.replaceChildren();
-  const r = state.layout.region;
-  if (r) overlay.append(el("rect", { class: "area", x: r.x0, y: r.top, width: r.x1 - r.x0, height: r.bottom - r.top }));
+  const r = areaFor(data);
+  if (r) {
+    const auto = state.layout.region === null;
+    overlay.append(el("rect", { class: auto ? "area auto" : "area", x: r.x0, y: r.top, width: r.x1 - r.x0, height: r.bottom - r.top }));
+  }
   const top = r ? r.top : 0;
   const bottom = r ? r.bottom : data.height;
 
@@ -177,13 +208,20 @@ function renderTable(data: PageData) {
           : "This row has fewer cells than most. It may be a wrapped line or a subtotal.";
       }
       if (state.selected?.[0] === r && state.selected?.[1] === c) td.classList.add("selected");
-      td.addEventListener("click", () => {
+      td.tabIndex = 0;
+      const select = () => {
         state.selected = [r, c];
         refresh();
+        (table.rows[r]?.cells[c] as HTMLElement | undefined)?.focus();
+      };
+      td.addEventListener("click", select);
+      td.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(); }
       });
     });
   });
-  const parts = [`${t.columnCount} column${t.columnCount === 1 ? "" : "s"}`, `${t.rows.length} row${t.rows.length === 1 ? "" : "s"} on this page`];
+  const area = state.layout.region ? "Table area marked by you" : areaFor(data) ? "Table area found automatically" : "Whole page";
+  const parts = [area, `${t.columnCount} column${t.columnCount === 1 ? "" : "s"}`, `${t.rows.length} row${t.rows.length === 1 ? "" : "s"} on this page`];
   if (flagged) parts.push(`${flagged} cell${flagged === 1 ? "" : "s"} to check (highlighted)`);
   $("summary").textContent = parts.join(" · ");
 }
@@ -198,13 +236,26 @@ function toPagePoint(ev: PointerEvent) {
 
 let drag: { kind: "area"; x: number; y: number; moved: boolean } | { kind: "divider"; index: number } | null = null;
 let preview: SVGRectElement | null = null;
+// The overlay is redrawn after every change, so the browser's dblclick never reaches a divider.
+// We detect a double click on a divider ourselves.
+let lastDividerDown = { index: -1, time: 0 };
 
 overlay.addEventListener("pointerdown", (ev) => {
   if (!currentPage() || ev.button !== 0) return;
   overlay.setPointerCapture(ev.pointerId);
   const target = ev.target as SVGElement;
   if (target.classList.contains("handle")) {
-    drag = { kind: "divider", index: Number(target.dataset.index) };
+    const index = Number(target.dataset.index);
+    const now = performance.now();
+    if (lastDividerDown.index === index && now - lastDividerDown.time < 400) {
+      state.layout.columns.splice(index, 1);
+      lastDividerDown = { index: -1, time: 0 };
+      drag = null;
+      refresh();
+      return;
+    }
+    lastDividerDown = { index, time: now };
+    drag = { kind: "divider", index };
     return;
   }
   const p = toPagePoint(ev);
@@ -215,7 +266,8 @@ overlay.addEventListener("pointermove", (ev) => {
   if (!drag) return;
   const p = toPagePoint(ev);
   if (drag.kind === "divider") {
-    state.layout.columns[drag.index] = p.x;
+    const r = areaFor(currentPage()!);
+    state.layout.columns[drag.index] = r ? Math.min(r.x1, Math.max(r.x0, p.x)) : p.x;
     refresh();
     overlay.querySelectorAll(".divider")[drag.index]?.classList.add("active");
     return;
@@ -241,7 +293,7 @@ overlay.addEventListener("pointerup", (ev) => {
     // Dividers outside the new area are meaningless; find fresh ones inside it.
     state.layout.columns = detectColumns(currentPage()!.words, region);
   } else {
-    const r = state.layout.region;
+    const r = areaFor(currentPage()!);
     const inside = !r || (p.x > r.x0 && p.x < r.x1 && p.y > r.top && p.y < r.bottom);
     if (inside) state.layout.columns = [...state.layout.columns, p.x].sort((a, b) => a - b);
   }
@@ -251,19 +303,12 @@ overlay.addEventListener("pointerup", (ev) => {
   refresh();
 });
 
-overlay.addEventListener("dblclick", (ev) => {
-  const target = ev.target as SVGElement;
-  if (!target.classList.contains("handle")) return;
-  state.layout.columns.splice(Number(target.dataset.index), 1);
-  refresh();
-});
-
 // ---------- actions ----------
 
 function detect() {
   const data = currentPage();
   if (!data) return;
-  state.layout.columns = detectColumns(data.words, state.layout.region);
+  state.layout.columns = detectColumns(data.words, areaFor(data));
   state.selected = null;
   refresh();
   if (data.words.length && state.layout.columns.length === 0) {
@@ -283,7 +328,7 @@ async function exportCSV() {
       for (let n = 1; n <= file.doc.numPages; n++) {
         status.textContent = `Reading page ${++done} of ${total}…`;
         const data = await loadPage(file, n);
-        results.push({ file: file.name, page: n, table: buildTable(data.words, state.layout.region, state.layout.columns) });
+        results.push({ file: file.name, page: n, table: buildTable(data.words, areaFor(data), state.layout.columns) });
       }
     }
     const rows = mergePages(results, {
@@ -297,7 +342,8 @@ async function exportCSV() {
     const base = state.files.length === 1 ? state.files[0].name.replace(/\.pdf$/i, "") : "tables";
     download(`${base}.csv`, toCSV(rows, $<HTMLInputElement>("optBom").checked), "text/csv;charset=utf-8");
     status.textContent = `${rows.length} rows from ${total} page${total === 1 ? "" : "s"}.`;
-  } catch {
+  } catch (err) {
+    console.error(err);
     status.textContent = "";
     toast("Something went wrong while reading the pages. Try again, or open fewer files at once.");
   } finally {
@@ -350,7 +396,19 @@ $("fileSelect").addEventListener("change", (e) => {
 $("prevPage").addEventListener("click", () => { state.page--; showPage(); });
 $("nextPage").addEventListener("click", () => { state.page++; showPage(); });
 $("detect").addEventListener("click", detect);
-$("clearArea").addEventListener("click", () => { state.layout.region = null; detect(); });
+$("autoArea").addEventListener("click", () => { state.layout.region = null; detect(); });
+$("closeFile").addEventListener("click", closeFile);
+for (const id of ["openButton", "openLink"]) $(id).addEventListener("click", () => $("fileInput").click());
+$("loadLayout").addEventListener("click", () => $("layoutInput").click());
+$("sample").addEventListener("click", async () => {
+  try {
+    const res = await fetch("./sample.pdf");
+    if (!res.ok) throw new Error();
+    openFiles([new File([await res.blob()], "sample-statement.pdf", { type: "application/pdf" })]);
+  } catch {
+    toast("Couldn't load the sample PDF. Check your connection and try again.");
+  }
+});
 $("clearColumns").addEventListener("click", () => { state.layout.columns = []; refresh(); });
 $("download").addEventListener("click", exportCSV);
 $("saveLayout").addEventListener("click", () => {

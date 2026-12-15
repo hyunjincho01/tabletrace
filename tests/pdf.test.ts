@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { buildTable, detectColumns, mergePages, toCSV, type Region } from "../src/extract";
+import { buildTable, detectColumns, mergePages, suggestRegion, toCSV, type Region } from "../src/extract";
 import { pageWords, type PdfPage } from "../src/pdf-words";
-import { HEADER, ROWS, oneRunPerRowPdf, statementPdf } from "./fixtures";
+import { HEADER, ROWS, oneRunPerRowPdf, shiftedTablePdf, statementPdf } from "./fixtures";
 
 async function open(bytes: Uint8Array) {
   return getDocument({ data: bytes, verbosity: 0 }).promise;
@@ -56,5 +56,31 @@ describe("Korean PDFs with non-embedded CID fonts", () => {
       ["2026-11-03", "기차표 왕복", "48,000"],
       ["2026-11-12", "월세", "950,000"],
     ]);
+  });
+});
+
+describe("automatic table area", () => {
+  async function autoExtract(bytes: Uint8Array) {
+    const doc = await open(bytes);
+    const first = await pageWords((await doc.getPage(1)) as unknown as PdfPage);
+    const columns = detectColumns(first.words, suggestRegion(first.words));
+    const pages = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const { words } = await pageWords((await doc.getPage(n)) as unknown as PdfPage);
+      pages.push({ file: "f.pdf", page: n, table: buildTable(words, suggestRegion(words), columns) });
+    }
+    return { pages, rows: mergePages(pages, { addSource: false, dropRepeatedHeader: true }) };
+  }
+
+  it("leaves out the title and page numbers without the user marking an area", async () => {
+    const { rows } = await autoExtract(await statementPdf());
+    expect(rows).toEqual([HEADER, ...ROWS]);
+  });
+
+  it("finds the table on each page even when it moves, and keeps a wrapped line", async () => {
+    const { rows, pages } = await autoExtract(await shiftedTablePdf());
+    expect(rows).toEqual([HEADER, ROWS[0], ["", "including delivery", ""], ...ROWS.slice(1)]);
+    // The wrapped line is highlighted for checking.
+    expect(pages[0].table.rows[2][1].flags).toContain("sparse-row");
   });
 });

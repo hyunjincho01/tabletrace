@@ -36,3 +36,26 @@ export async function oneRunPerRowPdf(): Promise<Uint8Array> {
   lines.forEach((l, r) => page.drawText(l, { x: 60, y: 760 - r * 16, size: 10, font }));
   return doc.save();
 }
+
+/**
+ * Page 1 has an address block above the table; page 2's table starts higher and is longer.
+ * One description wraps onto a second line.
+ */
+export async function shiftedTablePdf(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const draw = (page: ReturnType<typeof doc.addPage>, rows: string[][], y0: number) =>
+    rows.forEach((row, r) => row.forEach((cell, c) => cell && page.drawText(cell, { x: X[c], y: y0 - r * 20, size: 10, font })));
+
+  const p1 = doc.addPage([595, 842]);
+  p1.drawText("Example Bank", { x: 60, y: 800, size: 18, font });
+  ["Jane Doe", "12 Sample Street", "Springfield 12345", "Account 000-111-222"].forEach((t, i) =>
+    p1.drawText(t, { x: 60, y: 760 - i * 14, size: 10, font }));
+  draw(p1, [HEADER, ROWS[0], ["", "including delivery", ""], ROWS[1]], 640);
+  p1.drawText("Page 1 of 2", { x: 260, y: 40, size: 9, font });
+
+  const p2 = doc.addPage([595, 842]);
+  draw(p2, [HEADER, ...ROWS.slice(2)], 790);
+  p2.drawText("Page 2 of 2", { x: 260, y: 40, size: 9, font });
+  return doc.save();
+}

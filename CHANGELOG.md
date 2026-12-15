@@ -2,11 +2,14 @@
 
 ## 0.1.0 — first release
 
-- Open one or more text-based PDFs in the browser; nothing is uploaded.
-- Mark the table area by dragging; column dividers are found automatically and can be added, moved or removed.
+- Open one or more text-based PDFs in the browser, or try the built-in sample; nothing is uploaded.
+- The table area is found automatically on each page (titles, addresses and page numbers are left out); you can also mark it by dragging.
+- Column dividers are found automatically and can be added, moved or removed.
 - Click a cell to highlight the words it came from on the page.
 - Cells that may be wrong are highlighted: words crossing a divider, and rows with far fewer cells than the rest.
 - Export every page of every open file into one CSV, with options to remove repeated headers, add file and page columns, and make the file open correctly in Excel.
+- Text that looks like a spreadsheet formula is exported so it can't run in Excel.
+- Close a file; opening the same file twice is detected.
 - Save and load layouts (table area and dividers) as a small JSON file.
 - Reads Korean, Japanese and Chinese PDFs that use non-embedded fonts.
 - Clear messages for scanned pages, password-protected files and files that aren't PDFs.

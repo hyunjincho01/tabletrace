@@ -42,10 +42,10 @@ If you work in Python and want the best extraction quality on complex tables, us
 
 **Online:** open https://hyunjincho01.github.io/tabletrace/ (available once the site is published).
 
-1. Click **Open PDFs** and pick one or more PDFs with the same layout.
-2. Drag a box around the table on the page. Dividers are placed automatically.
-3. Fix dividers if needed: click to add one, drag to move, double-click to remove.
-4. Click a few highlighted cells to check them against the page.
+1. Click **Open PDFs** and pick one or more PDFs with the same layout, or click **try a sample statement**.
+2. TableTrace finds the table on each page and leaves out titles, addresses and page numbers. If it picks the wrong area, drag a box around the table yourself.
+3. Fix column dividers if needed: click inside the table to add one, drag to move, double-click to remove.
+4. Click the highlighted cells to check them against the page.
 5. Click **Download CSV**. All pages of all opened files go into one file.
 
 Options when exporting:
@@ -54,9 +54,11 @@ Options when exporting:
 - **Add file name and page number columns**: useful when merging many files.
 - **Make it open correctly in Excel**: adds a marker so Excel reads Korean, accents and other non-English text correctly.
 
+Text that would run as a spreadsheet formula (starting with `=`, `+`, `-` or `@`, other than plain numbers) gets an apostrophe in front, so a PDF can't sneak a formula into your spreadsheet.
+
 ## Run it on your own computer
 
-You need [Node.js](https://nodejs.org/) 20 or later.
+You need [Node.js](https://nodejs.org/) 22.13 or later.
 
 ```sh
 git clone https://github.com/hyunjincho01/tabletrace.git
@@ -65,7 +67,9 @@ npm install
 npm run dev
 ```
 
-Then open the address shown in the terminal (usually http://localhost:5173). To try it without your own files, run `npm run examples` and open the PDFs it writes to `examples/`.
+Then open the address shown in the terminal (usually http://localhost:5173). For more sample PDFs, run `npm run examples`; they are written to `examples/`.
+
+Tests: `npm test` (logic and real PDFs). Browser tests: `npx playwright install chromium` once, then `npm run test:e2e`.
 
 To build the static site: `npm run build`. The `dist/` folder can be served from any static host.
 
@@ -75,6 +79,9 @@ To build the static site: `npm run build`. The `dist/` folder can be served from
 - One table area per layout. If a page has two tables, export them separately.
 - Cells that span several columns or rows are not merged back together.
 - Password-protected PDFs must be unlocked first.
+- Marking the table area and moving dividers need a mouse or trackpad. Opening files, checking cells and exporting work with the keyboard.
+- Built for desktop screens.
+- The interface is in English.
 
 See [ROADMAP.md](ROADMAP.md) for what's planned.
 

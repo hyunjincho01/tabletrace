@@ -69,15 +69,31 @@ export function groupRows(words: Word[], indexes: number[]): number[][] {
 }
 
 /**
- * Guesses column boundaries from vertical gaps that (almost) no row crosses.
- * A title spanning the whole width is tolerated because up to 10% of rows may cross a gap.
+ * True when a row reads like a sentence (a title, a footer, a wrapped line):
+ * its words are only separated by normal spaces, never by a wider gap.
+ * Such rows don't tell us where the columns are.
+ */
+export function isProse(words: Word[], row: number[], wideGap = 8): boolean {
+  for (let k = 1; k < row.length; k++) {
+    if (words[row[k]].x0 - words[row[k - 1]].x1 >= wideGap) return false;
+  }
+  return true;
+}
+
+/**
+ * Guesses column boundaries from vertical gaps that no table row crosses.
+ * Titles, footers and other sentence-like rows are ignored, and with ten or more
+ * rows one row in ten may still cross a gap.
  */
 export function detectColumns(words: Word[], region: Region | null, minGap = 4): number[] {
   const idx = words.map((_, i) => i).filter((i) => inRegion(words[i], region));
   if (idx.length === 0) return [];
-  const rows = groupRows(words, idx);
-  const left = Math.floor(Math.min(...idx.map((i) => words[i].x0)));
-  const right = Math.ceil(Math.max(...idx.map((i) => words[i].x1)));
+  const all = groupRows(words, idx);
+  const tableRows = all.filter((r) => !isProse(words, r));
+  const rows = tableRows.length >= 2 ? tableRows : all;
+  const used = rows.flat();
+  const left = Math.floor(Math.min(...used.map((i) => words[i].x0)));
+  const right = Math.ceil(Math.max(...used.map((i) => words[i].x1)));
   const width = right - left;
   if (width <= 0) return [];
 
@@ -136,11 +152,53 @@ export function buildTable(words: Word[], region: Region | null, columnLines: nu
   const filled = rows.map((r) => r.filter((c) => c.text).length);
   const typical = median(filled);
   rows.forEach((r, k) => {
-    if (columnCount > 1 && filled[k] > 0 && filled[k] < typical / 2) {
+    if (columnCount > 1 && filled[k] > 0 && filled[k] <= typical / 2) {
       r.forEach((c) => c.text && c.flags.push("sparse-row"));
     }
   });
   return { rows, columnCount };
+}
+
+/**
+ * Finds the table on a page: the longest run of rows that fill two or more columns.
+ * Titles, notes and page numbers above or below the table are left out.
+ * A single short row inside the run (a wrapped line, a subtotal) does not end it.
+ * Returns null when no table-like block is found.
+ */
+export function suggestRegion(words: Word[]): Region | null {
+  const columns = detectColumns(words, null);
+  if (columns.length === 0) return null;
+  const { rows } = buildTable(words, null, columns);
+  const filled = rows.map((r) => r.filter((c) => c.text).length);
+  const prose = rows.map((r) => isProse(words, r.flatMap((c) => c.words).sort((a, b) => words[a].x0 - words[b].x0)));
+  const multi = filled.filter((n, k) => n >= 2 && !prose[k]);
+  if (multi.length < 2) return null;
+  const typical = median(multi);
+  const tabular = filled.map((n, k) => !prose[k] && n >= Math.max(2, Math.ceil(typical / 2)));
+
+  let best: [number, number] | null = null;
+  let start = -1;
+  for (let i = 0; i <= rows.length; i++) {
+    // One short row between table rows (a wrapped line, a subtotal) stays inside the run.
+    const inRun = i < rows.length && (tabular[i] || (start >= 0 && tabular[i - 1] && tabular[i + 1] === true));
+    if (inRun && start < 0) start = i;
+    if (!inRun && start >= 0) {
+      let end = i - 1;
+      while (end > start && !tabular[end]) end--;
+      if (!best || end - start > best[1] - best[0]) best = [start, end];
+      start = -1;
+    }
+  }
+  if (!best || best[1] - best[0] < 1) return null;
+
+  const used = rows.slice(best[0], best[1] + 1).flatMap((r) => r.flatMap((c) => c.words)).map((i) => words[i]);
+  const pad = 2;
+  return {
+    x0: Math.min(...used.map((w) => w.x0)) - pad,
+    x1: Math.max(...used.map((w) => w.x1)) + pad,
+    top: Math.min(...used.map((w) => w.top)) - pad,
+    bottom: Math.max(...used.map((w) => w.bottom)) + pad,
+  };
 }
 
 export interface PageResult {
@@ -182,11 +240,27 @@ export function mergePages(pages: PageResult[], opts: MergeOptions): string[][] 
   return out;
 }
 
+const BOM = "\uFEFF";
+
+/**
+ * Spreadsheet apps run cells that start with = + - @ as formulas. A PDF can contain such text,
+ * so we put an apostrophe in front, which Excel and LibreOffice treat as "show as text".
+ * Plain numbers like -12.50 or +3% are left alone.
+ */
+export function neutralizeFormula(v: string): string {
+  if (!/^[=+\-@\t\r]/.test(v)) return v;
+  if (/^[+-]?[\d.,]+%?$/.test(v)) return v;
+  return `'${v}`;
+}
+
 export function toCSV(rows: string[][], bom = true): string {
-  const esc = (v: string) => (/[",\r\n]/.test(v) || /^\s|\s$/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const esc = (raw: string) => {
+    const v = neutralizeFormula(raw);
+    return /[",\r\n]/.test(v) || /^\s|\s$/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  };
   const width = Math.max(0, ...rows.map((r) => r.length));
   const body = rows.map((r) => Array.from({ length: width }, (_, i) => esc(r[i] ?? "")).join(",")).join("\r\n");
-  return (bom ? "﻿" : "") + body + (rows.length ? "\r\n" : "");
+  return (bom ? BOM : "") + body + (rows.length ? "\r\n" : "");
 }
 
 export interface Layout {
