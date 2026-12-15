@@ -4,10 +4,17 @@ Items move up only when users ask for them in issues. Nothing here is promised.
 
 ## Next
 
+- **Drop totals rows**: one-click option to leave out Subtotal/VAT/Total lines under a table (they are highlighted today).
+
 - **Merge wrapped lines**: option to join a highlighted short row into the row above (common in descriptions that wrap).
 - **Excel (.xlsx) export** with numbers stored as numbers.
 - **Skip pages**: choose a page range for export.
 - **Korean interface** and keyboard controls for dividers.
+
+## Known small issues
+
+- Clicking a divider and grabbing it again within 0.4 s removes it; double-clicking empty space adds a divider.
+- `+3.5 %` (with a space) is exported with a leading apostrophe.
 
 ## Later
 

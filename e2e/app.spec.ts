@@ -59,7 +59,7 @@ test("closing every file starts fresh, and a page with two tables says so", asyn
   await page.click("#closeFile");
   await page.setInputFiles("#fileInput", "tests/files/two-tables.pdf");
   await expect(page.locator("#summary")).toContainText("Table area found automatically");
-  await expect(page.locator("#pageMessage")).toContainText("more than one table");
+  await expect(page.locator("#pageMessage")).toContainText("more than one block");
 });
 
 test("the preview table is one Tab stop and arrow keys move between cells", async ({ page }) => {

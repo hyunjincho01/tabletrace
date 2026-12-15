@@ -196,7 +196,7 @@ function renderTable(data: PageData) {
     msg.textContent = "No text inside the table area on this page. Drag a new area, or click “Find table automatically”.";
     msg.hidden = false;
   } else if (state.layout.region === null && findTableBlocks(data.words).length > 1) {
-    msg.textContent = "This page has more than one table. Only the largest is used. To export another one, drag a box around it.";
+    msg.textContent = "This page has more than one block that looks like a table. Only the largest is used. If that is the wrong one, drag a box around the table you want.";
     msg.hidden = false;
   }
   let flagged = 0;
