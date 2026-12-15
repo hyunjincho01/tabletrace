@@ -51,3 +51,22 @@ test("opening the same file twice does not duplicate it", async ({ page }) => {
   await page.click("#closeFile");
   await expect(page.locator("#dropZone")).toBeVisible();
 });
+
+test("closing every file starts fresh, and a page with two tables says so", async ({ page }) => {
+  await page.goto("/");
+  await page.setInputFiles("#fileInput", "tests/files/long-statement.pdf");
+  await expect(page.locator("#summary")).toContainText("5 columns");
+  await page.click("#closeFile");
+  await page.setInputFiles("#fileInput", "tests/files/two-tables.pdf");
+  await expect(page.locator("#summary")).toContainText("Table area found automatically");
+  await expect(page.locator("#pageMessage")).toContainText("more than one table");
+});
+
+test("the preview table is one Tab stop and arrow keys move between cells", async ({ page }) => {
+  await page.goto("/");
+  await page.click("#sample");
+  await page.locator("#preview td").first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#preview tr").first().locator("td").nth(1)).toBeFocused();
+  await expect(page.locator("#preview td[tabindex='0']")).toHaveCount(1);
+});

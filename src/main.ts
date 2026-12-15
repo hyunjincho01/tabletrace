@@ -1,7 +1,7 @@
 import { GlobalWorkerOptions, getDocument, type PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import {
-  buildTable, detectColumns, mergePages, parseLayout, suggestRegion, toCSV,
+  buildTable, detectColumns, findTableBlocks, mergePages, parseLayout, suggestRegion, toCSV,
   type Layout, type PageResult, type Region, type Table, type Word,
 } from "./extract";
 import { pageWords, type PdfPage } from "./pdf-words";
@@ -71,6 +71,8 @@ async function openFiles(list: FileList | File[]) {
 function closeFile() {
   state.files.splice(state.fileIndex, 1)[0]?.doc.cleanup();
   if (state.files.length === 0) {
+    // Start fresh: the next PDF may have a completely different table.
+    state.layout = { version: 1, region: null, columns: [] };
     $("work").hidden = true;
     $("fileNav").hidden = true;
     $("closeFile").hidden = true;
@@ -191,7 +193,10 @@ function renderTable(data: PageData) {
     msg.textContent = "This page has no readable text. It's probably a scanned image, which TableTrace can't read yet.";
     msg.hidden = false;
   } else if (t.rows.length === 0) {
-    msg.textContent = "No text inside the marked area on this page. Drag a new area, or click “Use whole page”.";
+    msg.textContent = "No text inside the table area on this page. Drag a new area, or click “Find table automatically”.";
+    msg.hidden = false;
+  } else if (state.layout.region === null && findTableBlocks(data.words).length > 1) {
+    msg.textContent = "This page has more than one table. Only the largest is used. To export another one, drag a box around it.";
     msg.hidden = false;
   }
   let flagged = 0;
@@ -208,15 +213,20 @@ function renderTable(data: PageData) {
           : "This row has fewer cells than most. It may be a wrapped line or a subtotal.";
       }
       if (state.selected?.[0] === r && state.selected?.[1] === c) td.classList.add("selected");
-      td.tabIndex = 0;
-      const select = () => {
-        state.selected = [r, c];
+      // One Tab stop for the whole table; arrow keys move between cells.
+      const [sr, sc] = state.selected ?? [0, 0];
+      td.tabIndex = r === sr && c === sc ? 0 : -1;
+      const select = (nr = r, nc = c) => {
+        if (!t.rows[nr]?.[nc]) return;
+        state.selected = [nr, nc];
         refresh();
-        (table.rows[r]?.cells[c] as HTMLElement | undefined)?.focus();
+        (table.rows[nr]?.cells[nc] as HTMLElement | undefined)?.focus();
       };
-      td.addEventListener("click", select);
+      td.addEventListener("click", () => select());
       td.addEventListener("keydown", (e) => {
+        const moves: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(); }
+        else if (moves[e.key]) { e.preventDefault(); select(r + moves[e.key][0], c + moves[e.key][1]); }
       });
     });
   });
@@ -234,7 +244,7 @@ function toPagePoint(ev: PointerEvent) {
   return { x: ((ev.clientX - box.left) / box.width) * data.width, y: ((ev.clientY - box.top) / box.height) * data.height };
 }
 
-let drag: { kind: "area"; x: number; y: number; moved: boolean } | { kind: "divider"; index: number } | null = null;
+let drag: { kind: "area"; x: number; y: number; moved: boolean } | { kind: "divider"; index: number; startX: number; moved: boolean } | null = null;
 let preview: SVGRectElement | null = null;
 // The overlay is redrawn after every change, so the browser's dblclick never reaches a divider.
 // We detect a double click on a divider ourselves.
@@ -254,8 +264,8 @@ overlay.addEventListener("pointerdown", (ev) => {
       refresh();
       return;
     }
-    lastDividerDown = { index, time: now };
-    drag = { kind: "divider", index };
+    lastDividerDown = { index: -1, time: 0 };
+    drag = { kind: "divider", index, startX: toPagePoint(ev).x, moved: false };
     return;
   }
   const p = toPagePoint(ev);
@@ -266,6 +276,8 @@ overlay.addEventListener("pointermove", (ev) => {
   if (!drag) return;
   const p = toPagePoint(ev);
   if (drag.kind === "divider") {
+    if (!drag.moved && Math.abs(p.x - drag.startX) < 2) return; // ignore hand jitter
+    drag.moved = true;
     const r = areaFor(currentPage()!);
     state.layout.columns[drag.index] = r ? Math.min(r.x1, Math.max(r.x0, p.x)) : p.x;
     refresh();
@@ -286,6 +298,8 @@ overlay.addEventListener("pointerup", (ev) => {
   if (!drag) return;
   const p = toPagePoint(ev);
   if (drag.kind === "divider") {
+    // A press without movement may be the first half of a double click.
+    if (!drag.moved) lastDividerDown = { index: drag.index, time: performance.now() };
     state.layout.columns.sort((a, b) => a - b);
   } else if (drag.moved) {
     const region: Region = { x0: Math.min(p.x, drag.x), x1: Math.max(p.x, drag.x), top: Math.min(p.y, drag.y), bottom: Math.max(p.y, drag.y) };

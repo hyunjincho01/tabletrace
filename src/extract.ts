@@ -85,9 +85,12 @@ export function isProse(words: Word[], row: number[], wideGap = 8): boolean {
  * Titles, footers and other sentence-like rows are ignored, and with ten or more
  * rows one row in ten may still cross a gap.
  */
-export function detectColumns(words: Word[], region: Region | null, minGap = 4): number[] {
+export function detectColumns(words: Word[], region: Region | null): number[] {
   const idx = words.map((_, i) => i).filter((i) => inRegion(words[i], region));
   if (idx.length === 0) return [];
+  // Word positions inside a text run are estimated, so a normal space can look a few points wide.
+  // A column gap must be clearly wider than that: at least 60% of the text height.
+  const minGap = Math.max(4, 0.6 * median(idx.map((i) => words[i].bottom - words[i].top)));
   const all = groupRows(words, idx);
   const tableRows = all.filter((r) => !isProse(words, r));
   const rows = tableRows.length >= 2 ? tableRows : all;
@@ -160,45 +163,70 @@ export function buildTable(words: Word[], region: Region | null, columnLines: nu
 }
 
 /**
- * Finds the table on a page: the longest run of rows that fill two or more columns.
- * Titles, notes and page numbers above or below the table are left out.
- * A single short row inside the run (a wrapped line, a subtotal) does not end it.
- * Returns null when no table-like block is found.
+ * Finds table-like blocks on a page, largest first. A block is a run of rows that fill two or
+ * more columns. Titles, notes and page numbers are left out. A single short row inside a run
+ * (a wrapped line, a subtotal) does not end it, but a large vertical gap does: a page header
+ * or footer laid out in two columns is not part of the table below it.
  */
-export function suggestRegion(words: Word[]): Region | null {
+export function findTableBlocks(words: Word[]): Region[] {
   const columns = detectColumns(words, null);
-  if (columns.length === 0) return null;
+  if (columns.length === 0) return [];
   const { rows } = buildTable(words, null, columns);
   const filled = rows.map((r) => r.filter((c) => c.text).length);
-  const prose = rows.map((r) => isProse(words, r.flatMap((c) => c.words).sort((a, b) => words[a].x0 - words[b].x0)));
+  const rowWords = rows.map((r) => r.flatMap((c) => c.words).sort((a, b) => words[a].x0 - words[b].x0));
+  const prose = rowWords.map((r) => isProse(words, r));
   const multi = filled.filter((n, k) => n >= 2 && !prose[k]);
-  if (multi.length < 2) return null;
+  if (multi.length < 2) return [];
   const typical = median(multi);
   const tabular = filled.map((n, k) => !prose[k] && n >= Math.max(2, Math.ceil(typical / 2)));
 
-  let best: [number, number] | null = null;
+  const top = (k: number) => Math.min(...rowWords[k].map((i) => words[i].top));
+  const bottom = (k: number) => Math.max(...rowWords[k].map((i) => words[i].bottom));
+  const height = median(rowWords.flat().map((i) => words[i].bottom - words[i].top));
+  // Space between consecutive rows; a gap far larger than the usual one separates blocks.
+  const gaps = rows.slice(1).map((_, k) => top(k + 1) - bottom(k));
+  const usual = median(gaps.filter((g, k) => tabular[k] && tabular[k + 1]));
+  const breakGap = Math.max(usual * 2.5, height * 1.5);
+  const farFromPrevious = (k: number) => k > 0 && gaps[k - 1] > breakGap;
+
+  const runs: [number, number][] = [];
   let start = -1;
   for (let i = 0; i <= rows.length; i++) {
-    // One short row between table rows (a wrapped line, a subtotal) stays inside the run.
+    if (start >= 0 && i < rows.length && farFromPrevious(i)) {
+      runs.push([start, i - 1]);
+      start = -1;
+    }
+    // One short row between table rows stays inside the run.
     const inRun = i < rows.length && (tabular[i] || (start >= 0 && tabular[i - 1] && tabular[i + 1] === true));
     if (inRun && start < 0) start = i;
     if (!inRun && start >= 0) {
-      let end = i - 1;
-      while (end > start && !tabular[end]) end--;
-      if (!best || end - start > best[1] - best[0]) best = [start, end];
+      runs.push([start, i - 1]);
       start = -1;
     }
   }
-  if (!best || best[1] - best[0] < 1) return null;
 
-  const used = rows.slice(best[0], best[1] + 1).flatMap((r) => r.flatMap((c) => c.words)).map((i) => words[i]);
   const pad = 2;
-  return {
-    x0: Math.min(...used.map((w) => w.x0)) - pad,
-    x1: Math.max(...used.map((w) => w.x1)) + pad,
-    top: Math.min(...used.map((w) => w.top)) - pad,
-    bottom: Math.max(...used.map((w) => w.bottom)) + pad,
-  };
+  return runs
+    .map(([a, b]) => {
+      while (b > a && !tabular[b]) b--;
+      return [a, b] as [number, number];
+    })
+    .filter(([a, b]) => b > a)
+    .sort((p, q) => q[1] - q[0] - (p[1] - p[0]))
+    .map(([a, b]) => {
+      const used = rowWords.slice(a, b + 1).flat().map((i) => words[i]);
+      return {
+        x0: Math.min(...used.map((w) => w.x0)) - pad,
+        x1: Math.max(...used.map((w) => w.x1)) + pad,
+        top: Math.min(...used.map((w) => w.top)) - pad,
+        bottom: Math.max(...used.map((w) => w.bottom)) + pad,
+      };
+    });
+}
+
+/** The largest table on the page, or null when none is found. */
+export function suggestRegion(words: Word[]): Region | null {
+  return findTableBlocks(words)[0] ?? null;
 }
 
 export interface PageResult {
@@ -245,11 +273,11 @@ const BOM = "\uFEFF";
 /**
  * Spreadsheet apps run cells that start with = + - @ as formulas. A PDF can contain such text,
  * so we put an apostrophe in front, which Excel and LibreOffice treat as "show as text".
- * Plain numbers like -12.50 or +3% are left alone.
+ * Plain numbers like -12.50, +3% or -$5.00 are left alone.
  */
 export function neutralizeFormula(v: string): string {
   if (!/^[=+\-@\t\r]/.test(v)) return v;
-  if (/^[+-]?[\d.,]+%?$/.test(v)) return v;
+  if (/^[+-]?[$€£¥₩]?[\d.,]+%?$/.test(v)) return v;
   return `'${v}`;
 }
 

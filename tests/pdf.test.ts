@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { buildTable, detectColumns, mergePages, suggestRegion, toCSV, type Region } from "../src/extract";
+import { buildTable, detectColumns, findTableBlocks, mergePages, suggestRegion, toCSV, type Region } from "../src/extract";
 import { pageWords, type PdfPage } from "../src/pdf-words";
 import { HEADER, ROWS, oneRunPerRowPdf, shiftedTablePdf, statementPdf } from "./fixtures";
 
@@ -82,5 +82,47 @@ describe("automatic table area", () => {
     expect(rows).toEqual([HEADER, ROWS[0], ["", "including delivery", ""], ...ROWS.slice(1)]);
     // The wrapped line is highlighted for checking.
     expect(pages[0].table.rows[2][1].flags).toContain("sparse-row");
+  });
+});
+
+describe("regression PDFs from QA review", () => {
+  async function auto(name: string) {
+    const { readFileSync } = await import("node:fs");
+    const doc = await open(new Uint8Array(readFileSync(`tests/files/${name}`)));
+    const first = await pageWords((await doc.getPage(1)) as unknown as PdfPage);
+    const columns = detectColumns(first.words, suggestRegion(first.words));
+    const pages = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const { words } = await pageWords((await doc.getPage(n)) as unknown as PdfPage);
+      pages.push({ file: name, page: n, table: buildTable(words, suggestRegion(words), columns) });
+    }
+    return { first, rows: mergePages(pages, { addSource: false, dropRepeatedHeader: true }) };
+  }
+
+  it("leaves out a two-column page header and footer on a 3-page statement", async () => {
+    const { rows } = await auto("long-statement.pdf");
+    expect(rows[0]).toEqual(["Date", "Description", "Withdrawal", "Deposit", "Balance"]);
+    const text = rows.flat().join(" ");
+    expect(text).not.toMatch(/Example Bank|Account 000|Confidential|Page \d of 3/);
+    expect(rows.filter((r) => r[0] === "Date")).toHaveLength(1);
+    expect(rows.filter((r) => /^2026-11-\d\d$/.test(r[0]))).toHaveLength(36);
+  });
+
+  it("does not split a cell in a table with only two rows", async () => {
+    const { rows } = await auto("two-rows.pdf");
+    expect(rows).toEqual([["Item", "Amount"], ["Annual fee", "120.00"]]);
+  });
+
+  it("finds both tables on a page with two tables, largest first", async () => {
+    const { readFileSync } = await import("node:fs");
+    const doc = await open(new Uint8Array(readFileSync("tests/files/two-tables.pdf")));
+    const { words } = await pageWords((await doc.getPage(1)) as unknown as PdfPage);
+    expect(findTableBlocks(words)).toHaveLength(2);
+  });
+
+  it.each(["right-aligned.pdf", "wrapped-varied.pdf", "table-only.pdf"])("extracts %s without marking an area", async (name) => {
+    const { rows } = await auto(name);
+    expect(rows.length).toBeGreaterThan(2);
+    expect(Math.min(...rows.map((r) => r.filter(Boolean).length))).toBeGreaterThanOrEqual(1);
   });
 });

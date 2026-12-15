@@ -4,6 +4,7 @@
 
 - Open one or more text-based PDFs in the browser, or try the built-in sample; nothing is uploaded.
 - The table area is found automatically on each page (titles, addresses and page numbers are left out); you can also mark it by dragging.
+- When a page has more than one table, TableTrace says so and uses the largest.
 - Column dividers are found automatically and can be added, moved or removed.
 - Click a cell to highlight the words it came from on the page.
 - Cells that may be wrong are highlighted: words crossing a divider, and rows with far fewer cells than the rest.
