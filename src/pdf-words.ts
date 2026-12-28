@@ -1,4 +1,4 @@
-import type { Word } from "./extract";
+import { dropDuplicateWords, type Word } from "./extract";
 
 // Minimal shapes of the pdf.js objects we use, so this file works with both the
 // browser build and the Node "legacy" build in tests.
@@ -48,5 +48,5 @@ export async function pageWords(page: PdfPage): Promise<{ words: Word[]; width: 
       });
     }
   }
-  return { words, width: viewport.width, height: viewport.height };
+  return { words: dropDuplicateWords(words), width: viewport.width, height: viewport.height };
 }

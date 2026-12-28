@@ -33,6 +33,19 @@ export interface Table {
 const centerX = (w: Word) => (w.x0 + w.x1) / 2;
 const centerY = (w: Word) => (w.top + w.bottom) / 2;
 
+/**
+ * Some PDFs fake bold text by printing the same word twice at almost the same spot.
+ * Keep one copy so the text doesn't come out doubled ("May May").
+ */
+export function dropDuplicateWords(words: Word[]): Word[] {
+  const kept: Word[] = [];
+  for (const w of words) {
+    const dup = kept.some((k) => k.text === w.text && Math.abs(k.x0 - w.x0) < 1.5 && Math.abs(k.top - w.top) < 1.5);
+    if (!dup) kept.push(w);
+  }
+  return kept;
+}
+
 export function inRegion(w: Word, region: Region | null): boolean {
   if (!region) return true;
   const cx = centerX(w);
@@ -212,6 +225,11 @@ export function findTableBlocks(words: Word[]): Region[] {
       return [a, b] as [number, number];
     })
     .filter(([a, b]) => b > a)
+    // Two or three columns of running text (an article, a contract) are a page layout, not a table.
+    .filter(([a, b]) => {
+      const cells = rows.slice(a, b + 1).flat().filter((c) => c.text);
+      return !(columns.length <= 2 && median(cells.map((c) => c.words.length)) >= 5);
+    })
     .sort((p, q) => q[1] - q[0] - (p[1] - p[0]))
     .map(([a, b]) => {
       const used = rowWords.slice(a, b + 1).flat().map((i) => words[i]);

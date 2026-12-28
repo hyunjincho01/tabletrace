@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Words printed twice to fake bold text are no longer doubled in cells.
+- Pages with two columns of running text (articles, contracts) are no longer mistaken for a table.
+
 ## 0.1.0 — first release
 
 - Open one or more text-based PDFs in the browser, or try the built-in sample; nothing is uploaded.

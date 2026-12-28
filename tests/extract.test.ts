@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTable, detectColumns, mergePages, neutralizeFormula, parseLayout, toCSV, type Word } from "../src/extract";
+import { buildTable, detectColumns, dropDuplicateWords, mergePages, neutralizeFormula, parseLayout, toCSV, type Word } from "../src/extract";
 
 const w = (text: string, x0: number, top: number, width = text.length * 5): Word => ({
   text, x0, x1: x0 + width, top, bottom: top + 10,
@@ -114,5 +114,23 @@ describe("sparse rows", () => {
     rows.push(w("wrap", 100, 80), w("x", 300, 80));
     const t = buildTable(rows, null, [50, 150, 250]);
     expect(t.rows[4][1].flags).toContain("sparse-row");
+  });
+});
+
+describe("real-world PDF quirks", () => {
+  it("removes words printed twice to fake bold text", () => {
+    const words = [w("May", 10, 0), w("May", 10.4, 0.3), w("15", 40, 0)];
+    expect(dropDuplicateWords(words).map((x) => x.text)).toEqual(["May", "15"]);
+  });
+
+  it("does not treat two columns of running text as a table", async () => {
+    const { findTableBlocks } = await import("../src/extract");
+    const sentence = "the quick brown fox jumps over the lazy dog".split(" ");
+    const words: Word[] = [];
+    for (let r = 0; r < 12; r++) {
+      sentence.forEach((t, i) => words.push(w(t, 10 + i * 22, r * 14, 20)));
+      sentence.forEach((t, i) => words.push(w(t, 260 + i * 22, r * 14, 20)));
+    }
+    expect(findTableBlocks(words)).toEqual([]);
   });
 });
