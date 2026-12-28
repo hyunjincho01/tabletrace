@@ -1,6 +1,6 @@
 {
   "name": "tabletrace",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Turn tables in text-based PDFs into CSV in your browser, and check every cell against the page.",
   "license": "MIT",
