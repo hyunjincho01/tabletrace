@@ -77,7 +77,9 @@ To build the static site: `npm run build`. The `dist/` folder can be served from
 
 - Only PDFs that contain text. Scanned pages are images; TableTrace tells you when a page has no text.
 - One table area per layout. If a page has two tables, export them separately.
-- Cells that span several columns or rows are not merged back together.
+- Cells that span several columns or rows are not merged back together, and headers spread over two lines come out as two rows.
+- Rotated tables (printed sideways) are not supported.
+- Very narrow gaps between columns may not be found automatically; click to add a divider.
 - Password-protected PDFs must be unlocked first.
 - Marking the table area and moving dividers need a mouse or trackpad. Opening files, checking cells and exporting work with the keyboard.
 - Built for desktop screens.
