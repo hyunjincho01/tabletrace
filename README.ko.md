@@ -6,7 +6,7 @@ PDF 안의 표를 브라우저에서 CSV로 바꾸고, 각 칸이 원본 페이�
 
 ![왼쪽은 PDF 페이지와 표 영역·열 구분선, 오른쪽은 추출된 표](docs/screenshot.png)
 
-[English](README.md)
+[English](README.md) · [소개 글 (네이버 블로그)](https://blog.naver.com/developer_daily/224533642209)
 
 ## 이런 경우에 씁니다
 
