@@ -27,7 +27,7 @@ PDF 안의 표를 브라우저에서 CSV로 바꾸고, 각 칸이 원본 페이�
 내보내기 옵션:
 
 - **First row is a header**: 다음 페이지마다 반복되는 머리글 행을 지웁니다.
-- **Join wrapped lines to the row above**: 칸이 적은 줄바꿈 행을 바로 위 행의 같은 열에 이어 붙입니다. (기본으로 켜져 있음)
+- **Join wrapped lines to the row above**: 칸이 적은 줄바꿈 행을 바로 위 행의 같은 열에 이어 붙입니다. 소계처럼 칸이 적은 행도 합쳐지며, 끄면 따로 남습니다. 같은 페이지 안에서만 합칩니다. (기본으로 켜져 있음)
 - **Add file name and page number columns**: 여러 파일을 합칠 때 출처 열을 붙입니다.
 - **Make it open correctly in Excel**: 엑셀에서 한글이 깨지지 않게 합니다. (기본으로 켜져 있음)
 

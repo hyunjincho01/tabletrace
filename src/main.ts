@@ -391,7 +391,10 @@ function renderFileSelect() {
 
 // ---------- wiring ----------
 
-$<HTMLInputElement>("optJoin").addEventListener("change", () => refresh());
+$<HTMLInputElement>("optJoin").addEventListener("change", () => {
+  state.selected = null; // rows shift when lines are joined
+  refresh();
+});
 $<HTMLInputElement>("fileInput").addEventListener("change", (e) => {
   const input = e.target as HTMLInputElement;
   if (input.files) openFiles(input.files);

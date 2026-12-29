@@ -84,7 +84,7 @@ test("wrapped lines are joined in the preview and the export, and can be kept se
   expect(separate.some((r) => r[0] === "" && r[1] === "including delivery")).toBe(true);
   const [download] = await Promise.all([page.waitForEvent("download"), page.click("#download")]);
   const separateCsv = readFileSync(await download.path(), "utf8");
-  expect(separateCsv).toContain(",,\r\n".slice(0, 0) + "\r\n,including delivery,");
+  expect(separateCsv).toContain("\r\n,including delivery,");
   await page.check("#optJoin");
   const [d2] = await Promise.all([page.waitForEvent("download"), page.click("#download")]);
   const joinedCsv = readFileSync(await d2.path(), "utf8");
