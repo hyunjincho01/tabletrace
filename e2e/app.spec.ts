@@ -21,7 +21,7 @@ test("sample statement: automatic area, check a cell, export, remove a divider",
 
   // Clicking a cell highlights its words on the page.
   await page.locator("#preview tr").nth(1).locator("td").nth(1).click();
-  await expect(page.locator("#overlay .hit")).toHaveCount(2);
+  await expect(page.locator("#overlay .hit")).toHaveCount(4); // includes the joined wrapped line
 
   // Export merges both pages and drops the repeated header.
   const [download] = await Promise.all([page.waitForEvent("download"), page.click("#download")]);
@@ -30,7 +30,7 @@ test("sample statement: automatic area, check a cell, export, remove a divider",
   expect(lines[0]).toBe("Date,Description,Amount");
   expect(lines.filter((l) => l.startsWith("Date"))).toHaveLength(1);
   expect(csv).not.toContain("Page 1 of 2");
-  expect(lines).toHaveLength(8);
+  expect(lines).toHaveLength(7); // wrapped line joined
 
   // Double-clicking a divider removes it.
   const handle = page.locator("#overlay .handle").first();
@@ -69,4 +69,25 @@ test("the preview table is one Tab stop and arrow keys move between cells", asyn
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#preview tr").first().locator("td").nth(1)).toBeFocused();
   await expect(page.locator("#preview td[tabindex='0']")).toHaveCount(1);
+});
+
+test("wrapped lines are joined in the preview and the export, and can be kept separate", async ({ page }) => {
+  await page.goto("/");
+  await page.click("#sample");
+  await expect(page.locator("#optJoin")).toBeChecked();
+  await expect(page.locator("#summary")).toContainText("Table area found automatically");
+  const joined = await rows(page);
+  await page.uncheck("#optJoin");
+  const separate = await rows(page);
+  expect(separate.length).toBe(joined.length + 1);
+  expect(joined.some((r) => r[1]?.endsWith("including delivery"))).toBe(true);
+  expect(separate.some((r) => r[0] === "" && r[1] === "including delivery")).toBe(true);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click("#download")]);
+  const separateCsv = readFileSync(await download.path(), "utf8");
+  expect(separateCsv).toContain(",,\r\n".slice(0, 0) + "\r\n,including delivery,");
+  await page.check("#optJoin");
+  const [d2] = await Promise.all([page.waitForEvent("download"), page.click("#download")]);
+  const joinedCsv = readFileSync(await d2.path(), "utf8");
+  expect(joinedCsv).toMatch(/including delivery/);
+  expect(joinedCsv).not.toContain("\r\n,including delivery,");
 });

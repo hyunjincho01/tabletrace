@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New export option **Join wrapped lines to the row above** (on by default): a line that wraps onto its own row is appended to the cell above it. The preview shows the same result. Turn it off to keep wrapped lines as separate rows.
+
 ## 0.1.1 — 2026-12-28
 
 - Words printed twice to fake bold text are no longer doubled in cells.
