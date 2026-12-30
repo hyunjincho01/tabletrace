@@ -51,6 +51,7 @@ If you work in Python and want the best extraction quality on complex tables, us
 Options when exporting:
 
 - **First row is a header**: header rows that repeat on later pages are removed.
+- **Join wrapped lines to the row above**: a line that wraps onto its own row is appended to the cell above it. Short rows such as subtotals are joined too; turn it off to keep them separate. Lines are joined within a page only. (on by default)
 - **Add file name and page number columns**: useful when merging many files.
 - **Make it open correctly in Excel**: adds a marker so Excel reads Korean, accents and other non-English text correctly.
 

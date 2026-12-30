@@ -85,6 +85,32 @@ describe("automatic table area", () => {
   });
 });
 
+describe("join wrapped lines", () => {
+  async function pages() {
+    const doc = await open(await shiftedTablePdf());
+    const first = await pageWords((await doc.getPage(1)) as unknown as PdfPage);
+    const columns = detectColumns(first.words, suggestRegion(first.words));
+    const out = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const { words } = await pageWords((await doc.getPage(n)) as unknown as PdfPage);
+      out.push({ file: "f.pdf", page: n, table: buildTable(words, suggestRegion(words), columns) });
+    }
+    return out;
+  }
+
+  it("appends the wrapped line to the description above when on", async () => {
+    const rows = mergePages(await pages(), { addSource: false, dropRepeatedHeader: true, joinWrapped: true });
+    expect(rows).toEqual([HEADER, [ROWS[0][0], `${ROWS[0][1]} including delivery`, ROWS[0][2]], ...ROWS.slice(1)]);
+    expect(toCSV(rows, false)).toContain("including delivery");
+  });
+
+  it("keeps it as its own row when off", async () => {
+    const rows = mergePages(await pages(), { addSource: false, dropRepeatedHeader: true, joinWrapped: false });
+    expect(rows).toContain(rows.find((r) => r[0] === "" && r[1] === "including delivery"));
+    expect(rows.length).toBe(ROWS.length + 2);
+  });
+});
+
 describe("regression PDFs from QA review", () => {
   async function auto(name: string) {
     const { readFileSync } = await import("node:fs");

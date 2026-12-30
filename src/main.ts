@@ -1,7 +1,7 @@
 import { GlobalWorkerOptions, getDocument, type PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import {
-  buildTable, detectColumns, findTableBlocks, mergePages, parseLayout, suggestRegion, toCSV,
+  buildTable, detectColumns, joinWrappedRows, findTableBlocks, mergePages, parseLayout, suggestRegion, toCSV,
   type Layout, type PageResult, type Region, type Table, type Word,
 } from "./extract";
 import { pageWords, type PdfPage } from "./pdf-words";
@@ -136,7 +136,8 @@ function areaFor(data: PageData): Region | null {
 function refresh() {
   const data = currentPage();
   if (!data) return;
-  state.table = buildTable(data.words, areaFor(data), state.layout.columns);
+  const built = buildTable(data.words, areaFor(data), state.layout.columns);
+  state.table = $<HTMLInputElement>("optJoin").checked ? joinWrappedRows(built) : built;
   $("exportStatus").textContent = "";
   drawOverlay(data);
   renderTable(data);
@@ -348,6 +349,7 @@ async function exportCSV() {
     const rows = mergePages(results, {
       addSource: $<HTMLInputElement>("optSource").checked,
       dropRepeatedHeader: $<HTMLInputElement>("optHeader").checked,
+      joinWrapped: $<HTMLInputElement>("optJoin").checked,
     });
     if (rows.length === 0) {
       status.textContent = "";
@@ -389,6 +391,10 @@ function renderFileSelect() {
 
 // ---------- wiring ----------
 
+$<HTMLInputElement>("optJoin").addEventListener("change", () => {
+  state.selected = null; // rows shift when lines are joined
+  refresh();
+});
 $<HTMLInputElement>("fileInput").addEventListener("change", (e) => {
   const input = e.target as HTMLInputElement;
   if (input.files) openFiles(input.files);

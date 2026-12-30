@@ -247,6 +247,28 @@ export function suggestRegion(words: Word[]): Region | null {
   return findTableBlocks(words)[0] ?? null;
 }
 
+/**
+ * Appends each wrapped line (a row flagged "sparse-row") to the row above it, in the same column.
+ * A flagged row at the top of the table has nothing above it and stays as it is.
+ */
+export function joinWrappedRows(table: Table): Table {
+  const rows: Cell[][] = [];
+  for (const row of table.rows) {
+    const wrapped = row.some((c) => c.text) && row.every((c) => !c.text || c.flags.includes("sparse-row"));
+    const above = rows[rows.length - 1];
+    if (!wrapped || !above) {
+      rows.push(row);
+      continue;
+    }
+    rows[rows.length - 1] = above.map((cell, c) => {
+      const extra = row[c];
+      if (!extra?.text) return cell;
+      return { text: cell.text ? `${cell.text} ${extra.text}` : extra.text, words: [...cell.words, ...extra.words], flags: [...new Set([...cell.flags, "sparse-row" as const])] };
+    });
+  }
+  return { rows, columnCount: table.columnCount };
+}
+
 export interface PageResult {
   file: string;
   page: number;
@@ -256,6 +278,8 @@ export interface PageResult {
 export interface MergeOptions {
   addSource: boolean;
   dropRepeatedHeader: boolean;
+  /** Join wrapped lines to the row above. Off when left out. */
+  joinWrapped?: boolean;
 }
 
 const rowKey = (cells: string[]) => cells.map((c) => c.trim().toLowerCase()).join("\u0001");
@@ -265,7 +289,8 @@ export function mergePages(pages: PageResult[], opts: MergeOptions): string[][] 
   const out: string[][] = [];
   let header: string | null = null;
   for (const p of pages) {
-    for (const row of p.table.rows) {
+    const table = opts.joinWrapped ? joinWrappedRows(p.table) : p.table;
+    for (const row of table.rows) {
       const cells = row.map((c) => c.text);
       if (cells.every((c) => c === "")) continue;
       const key = rowKey(cells);
