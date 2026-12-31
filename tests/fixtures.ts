@@ -59,3 +59,21 @@ export async function shiftedTablePdf(): Promise<Uint8Array> {
   p2.drawText("Page 2 of 2", { x: 260, y: 40, size: 9, font });
   return doc.save();
 }
+
+/** An invoice: items, then Subtotal / VAT / Total rows that only fill the label and amount columns. */
+export async function invoicePdf(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const page = doc.addPage([595, 842]);
+  const rows = [
+    ["Item", "Description", "Amount"],
+    ["1", "Coffee beans", "12.50"],
+    ["2", "Train ticket", "48.00"],
+    ["3", "Groceries", "64.20"],
+    ["Subtotal", "", "124.70"],
+    ["VAT 10%", "", "12.47"],
+    ["Total", "", "137.17"],
+  ];
+  rows.forEach((row, r) => row.forEach((cell, c) => cell && page.drawText(cell, { x: X[c], y: 700 - r * 22, size: 10, font })));
+  return doc.save();
+}

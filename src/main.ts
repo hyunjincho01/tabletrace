@@ -1,7 +1,7 @@
 import { GlobalWorkerOptions, getDocument, type PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import {
-  buildTable, detectColumns, joinWrappedRows, findTableBlocks, mergePages, parseLayout, suggestRegion, toCSV,
+  buildTable, detectColumns, dropTotalRows, joinWrappedRows, findTableBlocks, mergePages, parseLayout, suggestRegion, toCSV,
   type Layout, type PageResult, type Region, type Table, type Word,
 } from "./extract";
 import { pageWords, type PdfPage } from "./pdf-words";
@@ -137,7 +137,8 @@ function refresh() {
   const data = currentPage();
   if (!data) return;
   const built = buildTable(data.words, areaFor(data), state.layout.columns);
-  state.table = $<HTMLInputElement>("optJoin").checked ? joinWrappedRows(built) : built;
+  const kept = $<HTMLInputElement>("optTotals").checked ? dropTotalRows(built) : built;
+  state.table = $<HTMLInputElement>("optJoin").checked ? joinWrappedRows(kept) : kept;
   $("exportStatus").textContent = "";
   drawOverlay(data);
   renderTable(data);
@@ -350,6 +351,7 @@ async function exportCSV() {
       addSource: $<HTMLInputElement>("optSource").checked,
       dropRepeatedHeader: $<HTMLInputElement>("optHeader").checked,
       joinWrapped: $<HTMLInputElement>("optJoin").checked,
+      dropTotals: $<HTMLInputElement>("optTotals").checked,
     });
     if (rows.length === 0) {
       status.textContent = "";
@@ -391,10 +393,12 @@ function renderFileSelect() {
 
 // ---------- wiring ----------
 
-$<HTMLInputElement>("optJoin").addEventListener("change", () => {
-  state.selected = null; // rows shift when lines are joined
-  refresh();
-});
+for (const id of ["optJoin", "optTotals"]) {
+  $<HTMLInputElement>(id).addEventListener("change", () => {
+    state.selected = null; // rows shift when lines are joined or left out
+    refresh();
+  });
+}
 $<HTMLInputElement>("fileInput").addEventListener("change", (e) => {
   const input = e.target as HTMLInputElement;
   if (input.files) openFiles(input.files);

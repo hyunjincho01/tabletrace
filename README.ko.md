@@ -28,6 +28,7 @@ PDF 안의 표를 브라우저에서 CSV로 바꾸고, 각 칸이 원본 페이�
 
 - **First row is a header**: 다음 페이지마다 반복되는 머리글 행을 지웁니다.
 - **Join wrapped lines to the row above**: 칸이 적은 줄바꿈 행을 바로 위 행의 같은 열에 이어 붙입니다. 소계처럼 칸이 적은 행도 합쳐지며, 끄면 따로 남습니다. 같은 페이지 안에서만 합칩니다. (기본으로 켜져 있음)
+- **Leave out total rows**: 첫 번째로 채워진 칸이 Total, Subtotal, VAT, Tax 또는 합계, 소계, 총계, 부가세로 시작하는 행을 미리보기와 내보내기에서 뺍니다. 각 페이지의 첫 행은 머리글일 수 있어 항상 남깁니다. "Total cost of item" 같은 행도 빠질 수 있으니 미리보기로 확인하세요. (기본으로 꺼져 있음)
 - **Add file name and page number columns**: 여러 파일을 합칠 때 출처 열을 붙입니다.
 - **Make it open correctly in Excel**: 엑셀에서 한글이 깨지지 않게 합니다. (기본으로 켜져 있음)
 

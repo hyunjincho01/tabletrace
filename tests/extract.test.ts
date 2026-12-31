@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTable, detectColumns, dropDuplicateWords, mergePages, neutralizeFormula, parseLayout, toCSV, type Word } from "../src/extract";
+import { buildTable, detectColumns, dropDuplicateWords, dropTotalRows, isTotalRow, mergePages, neutralizeFormula, parseLayout, toCSV, type Word } from "../src/extract";
 
 const w = (text: string, x0: number, top: number, width = text.length * 5): Word => ({
   text, x0, x1: x0 + width, top, bottom: top + 10,
@@ -132,5 +132,26 @@ describe("real-world PDF quirks", () => {
       sentence.forEach((t, i) => words.push(w(t, 260 + i * 22, r * 14, 20)));
     }
     expect(findTableBlocks(words)).toEqual([]);
+  });
+});
+
+describe("isTotalRow", () => {
+  const row = (...texts: string[]) => texts.map((text) => ({ text, words: [], flags: [] }));
+  it.each(["Total", "total 12.00", "Subtotal", "Sub total", "VAT 10%", "Tax", "합계", "소계 1,000", "총계", "부가세"])("matches %s", (t) => {
+    expect(isTotalRow(row("", t, "5"))).toBe(true);
+  });
+  it.each(["Totally new", "Taxi", "Coffee total", "Vatican", "12.50"])("does not match %s", (t) => {
+    expect(isTotalRow(row(t, "x"))).toBe(false);
+  });
+  it("ignores empty rows", () => {
+    expect(isTotalRow(row("", ""))).toBe(false);
+  });
+});
+
+describe("dropTotalRows", () => {
+  const cell = (text: string) => ({ text, words: [], flags: [] });
+  it("keeps a first row that looks like a total (a header such as Tax | Rate)", () => {
+    const table = { columnCount: 2, rows: [[cell("Tax"), cell("Rate")], [cell("Food"), cell("5%")], [cell("Total"), cell("5")]] };
+    expect(dropTotalRows(table).rows.map((r) => r[0].text)).toEqual(["Tax", "Food"]);
   });
 });

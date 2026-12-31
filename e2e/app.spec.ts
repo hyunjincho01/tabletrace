@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { invoicePdf } from "../tests/fixtures";
 
 const rows = (page: import("@playwright/test").Page) =>
   page.$$eval("#preview tr", (trs) => trs.map((t) => [...(t as HTMLTableRowElement).cells].map((c) => c.textContent)));
@@ -90,4 +91,17 @@ test("wrapped lines are joined in the preview and the export, and can be kept se
   const joinedCsv = readFileSync(await d2.path(), "utf8");
   expect(joinedCsv).toMatch(/including delivery/);
   expect(joinedCsv).not.toContain("\r\n,including delivery,");
+});
+
+test("total rows are left out of the preview and the export when asked", async ({ page }) => {
+  await page.goto("/");
+  await page.setInputFiles("#fileInput", { name: "invoice.pdf", mimeType: "application/pdf", buffer: Buffer.from(await invoicePdf()) });
+  await expect(page.locator("#optTotals")).not.toBeChecked();
+  await expect(page.locator("#preview tr")).toHaveCount(7);
+  await page.check("#optTotals");
+  await expect(page.locator("#preview tr")).toHaveCount(4);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click("#download")]);
+  const csv = readFileSync(await download.path(), "utf8");
+  expect(csv).toContain("Groceries");
+  expect(csv).not.toMatch(/Subtotal|VAT|Total/);
 });
