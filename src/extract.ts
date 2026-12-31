@@ -277,9 +277,9 @@ export function isTotalRow(row: Cell[]): boolean {
   return !!first && TOTAL_LABEL.test(first.text.trim());
 }
 
-/** Removes total rows (see isTotalRow). Run before joining wrapped lines so a total is not appended to the row above. */
+/** Removes total rows (see isTotalRow), except the first row of the table, which may be a header such as "Tax | Rate". Run before joining wrapped lines so a total is not appended to the row above. */
 export function dropTotalRows(table: Table): Table {
-  return { rows: table.rows.filter((r) => !isTotalRow(r)), columnCount: table.columnCount };
+  return { rows: table.rows.filter((r, i) => i === 0 || !isTotalRow(r)), columnCount: table.columnCount };
 }
 
 export interface PageResult {

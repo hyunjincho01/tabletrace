@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTable, detectColumns, dropDuplicateWords, isTotalRow, mergePages, neutralizeFormula, parseLayout, toCSV, type Word } from "../src/extract";
+import { buildTable, detectColumns, dropDuplicateWords, dropTotalRows, isTotalRow, mergePages, neutralizeFormula, parseLayout, toCSV, type Word } from "../src/extract";
 
 const w = (text: string, x0: number, top: number, width = text.length * 5): Word => ({
   text, x0, x1: x0 + width, top, bottom: top + 10,
@@ -145,5 +145,13 @@ describe("isTotalRow", () => {
   });
   it("ignores empty rows", () => {
     expect(isTotalRow(row("", ""))).toBe(false);
+  });
+});
+
+describe("dropTotalRows", () => {
+  const cell = (text: string) => ({ text, words: [], flags: [] });
+  it("keeps a first row that looks like a total (a header such as Tax | Rate)", () => {
+    const table = { columnCount: 2, rows: [[cell("Tax"), cell("Rate")], [cell("Food"), cell("5%")], [cell("Total"), cell("5")]] };
+    expect(dropTotalRows(table).rows.map((r) => r[0].text)).toEqual(["Tax", "Food"]);
   });
 });
