@@ -52,6 +52,7 @@ Options when exporting:
 
 - **First row is a header**: header rows that repeat on later pages are removed.
 - **Join wrapped lines to the row above**: a line that wraps onto its own row is appended to the cell above it. Short rows such as subtotals are joined too; turn it off to keep them separate. Lines are joined within a page only. (on by default)
+- **Leave out total rows**: rows whose first filled cell starts with Total, Subtotal, VAT, Tax (or 합계, 소계, 총계, 부가세) are not exported or shown in the preview. A row such as "Total cost of item" would also be left out, so check the preview. (off by default)
 - **Add file name and page number columns**: useful when merging many files.
 - **Make it open correctly in Excel**: adds a marker so Excel reads Korean, accents and other non-English text correctly.
 

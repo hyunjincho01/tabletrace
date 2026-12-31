@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { buildTable, detectColumns, findTableBlocks, mergePages, suggestRegion, toCSV, type Region } from "../src/extract";
 import { pageWords, type PdfPage } from "../src/pdf-words";
-import { HEADER, ROWS, oneRunPerRowPdf, shiftedTablePdf, statementPdf } from "./fixtures";
+import { HEADER, ROWS, invoicePdf, oneRunPerRowPdf, shiftedTablePdf, statementPdf } from "./fixtures";
 
 async function open(bytes: Uint8Array) {
   return getDocument({ data: bytes, verbosity: 0 }).promise;
@@ -108,6 +108,27 @@ describe("join wrapped lines", () => {
     const rows = mergePages(await pages(), { addSource: false, dropRepeatedHeader: true, joinWrapped: false });
     expect(rows).toContain(rows.find((r) => r[0] === "" && r[1] === "including delivery"));
     expect(rows.length).toBe(ROWS.length + 2);
+  });
+});
+
+describe("leave out total rows", () => {
+  async function invoice(opts: { dropTotals: boolean; joinWrapped?: boolean }) {
+    const doc = await open(await invoicePdf());
+    const { words } = await pageWords((await doc.getPage(1)) as unknown as PdfPage);
+    const region = suggestRegion(words);
+    const table = buildTable(words, region, detectColumns(words, region));
+    return mergePages([{ file: "i.pdf", page: 1, table }], { addSource: false, dropRepeatedHeader: true, ...opts });
+  }
+
+  it("removes Subtotal, VAT and Total rows when on", async () => {
+    const rows = await invoice({ dropTotals: true, joinWrapped: true });
+    expect(rows.map((r) => r[0])).toEqual(["Item", "1", "2", "3"]);
+    expect(rows[3][2]).toBe("64.20");
+  });
+
+  it("keeps them when off", async () => {
+    const rows = await invoice({ dropTotals: false });
+    expect(rows.map((r) => r[0])).toEqual(["Item", "1", "2", "3", "Subtotal", "VAT 10%", "Total"]);
   });
 });
 

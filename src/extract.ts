@@ -269,6 +269,19 @@ export function joinWrappedRows(table: Table): Table {
   return { rows, columnCount: table.columnCount };
 }
 
+const TOTAL_LABEL = /^(?:(?:sub\s?total|total|vat|tax)(?![\p{L}\p{N}])|합계|소계|총계|부가세)/iu;
+
+/** True when the first filled cell starts with Total, Subtotal, VAT, Tax, 합계, 소계, 총계 or 부가세. */
+export function isTotalRow(row: Cell[]): boolean {
+  const first = row.find((c) => c.text.trim() !== "");
+  return !!first && TOTAL_LABEL.test(first.text.trim());
+}
+
+/** Removes total rows (see isTotalRow). Run before joining wrapped lines so a total is not appended to the row above. */
+export function dropTotalRows(table: Table): Table {
+  return { rows: table.rows.filter((r) => !isTotalRow(r)), columnCount: table.columnCount };
+}
+
 export interface PageResult {
   file: string;
   page: number;
@@ -280,6 +293,8 @@ export interface MergeOptions {
   dropRepeatedHeader: boolean;
   /** Join wrapped lines to the row above. Off when left out. */
   joinWrapped?: boolean;
+  /** Leave out total rows. Off when left out. */
+  dropTotals?: boolean;
 }
 
 const rowKey = (cells: string[]) => cells.map((c) => c.trim().toLowerCase()).join("\u0001");
@@ -289,7 +304,8 @@ export function mergePages(pages: PageResult[], opts: MergeOptions): string[][] 
   const out: string[][] = [];
   let header: string | null = null;
   for (const p of pages) {
-    const table = opts.joinWrapped ? joinWrappedRows(p.table) : p.table;
+    let table = opts.dropTotals ? dropTotalRows(p.table) : p.table;
+    if (opts.joinWrapped) table = joinWrappedRows(table);
     for (const row of table.rows) {
       const cells = row.map((c) => c.text);
       if (cells.every((c) => c === "")) continue;
