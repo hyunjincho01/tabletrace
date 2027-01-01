@@ -4,9 +4,11 @@ import {
   buildTable, detectColumns, dropTotalRows, joinWrappedRows, findTableBlocks, mergePages, parseLayout, suggestRegion, toCSV,
   type Layout, type PageResult, type Region, type Table, type Word,
 } from "./extract";
+import { applyStatic, en, t } from "./i18n";
 import { pageWords, type PdfPage } from "./pdf-words";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
+applyStatic();
 
 interface PageData { words: Word[]; width: number; height: number }
 interface OpenFile { name: string; size: number; doc: PDFDocumentProxy; pages: Map<number, PageData> }
@@ -28,13 +30,13 @@ const state = {
 async function openFiles(list: FileList | File[]) {
   const all = [...list];
   const pdfs = all.filter((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
-  if (pdfs.length === 0) return toast("Those files aren't PDFs. Choose files ending in .pdf.");
+  if (pdfs.length === 0) return toast(t("notPdfs"));
   const notes: string[] = [];
-  if (pdfs.length < all.length) notes.push(`Skipped ${all.length - pdfs.length} file(s) that aren't PDFs.`);
+  if (pdfs.length < all.length) notes.push(t("skipped", { n: all.length - pdfs.length }));
   const opened: OpenFile[] = [];
   for (const f of pdfs) {
     if (state.files.some((o) => o.name === f.name && o.size === f.size)) {
-      notes.push(`${f.name} is already open.`);
+      notes.push(t("alreadyOpen", { name: f.name }));
       continue;
     }
     try {
@@ -49,8 +51,8 @@ async function openFiles(list: FileList | File[]) {
     } catch (err) {
       const name = (err as { name?: string })?.name;
       notes.push(name === "PasswordException"
-        ? `${f.name} is password-protected. Remove the password in your PDF viewer, then open it again.`
-        : `Couldn't open ${f.name}. It may be damaged or not a real PDF.`);
+        ? t("password", { name: f.name })
+        : t("cantOpen", { name: f.name }));
     }
   }
   if (notes.length) toast(notes.join(" "));
@@ -117,7 +119,7 @@ async function showPage() {
   renderTask = page.render({ canvas, viewport });
   renderTask.promise.catch(() => { /* cancelled by a newer render */ });
 
-  $("pageLabel").textContent = `Page ${state.page} of ${file.doc.numPages}`;
+  $("pageLabel").textContent = t("pageOf", { page: state.page, total: file.doc.numPages });
   $<HTMLButtonElement>("prevPage").disabled = state.page <= 1;
   $<HTMLButtonElement>("nextPage").disabled = state.page >= file.doc.numPages;
   state.selected = null;
@@ -188,21 +190,21 @@ function drawOverlay(data: PageData) {
 function renderTable(data: PageData) {
   const table = $<HTMLTableElement>("preview");
   table.replaceChildren();
-  const t = state.table!;
+  const tbl = state.table!;
   const msg = $("pageMessage");
   msg.hidden = true;
   if (data.words.length === 0) {
-    msg.textContent = "This page has no readable text. It's probably a scanned image, which TableTrace can't read yet.";
+    msg.textContent = t("scanned");
     msg.hidden = false;
-  } else if (t.rows.length === 0) {
-    msg.textContent = "No text inside the table area on this page. Drag a new area, or click “Find table automatically”.";
+  } else if (tbl.rows.length === 0) {
+    msg.textContent = t("noTextInArea");
     msg.hidden = false;
   } else if (state.layout.region === null && findTableBlocks(data.words).length > 1) {
-    msg.textContent = "This page has more than one block that looks like a table. Only the largest is used. If that is the wrong one, drag a box around the table you want.";
+    msg.textContent = t("manyTables");
     msg.hidden = false;
   }
   let flagged = 0;
-  t.rows.forEach((row, r) => {
+  tbl.rows.forEach((row, r) => {
     const tr = table.insertRow();
     row.forEach((cell, c) => {
       const td = tr.insertCell();
@@ -211,15 +213,15 @@ function renderTable(data: PageData) {
         flagged++;
         td.classList.add("flag");
         td.title = cell.flags.includes("split")
-          ? "A word crosses a column divider. Move the divider if this cell is cut in two."
-          : "This row has fewer cells than most. It may be a wrapped line or a subtotal.";
+          ? t("flagSplit")
+          : t("flagSparse");
       }
       if (state.selected?.[0] === r && state.selected?.[1] === c) td.classList.add("selected");
       // One Tab stop for the whole table; arrow keys move between cells.
       const [sr, sc] = state.selected ?? [0, 0];
       td.tabIndex = r === sr && c === sc ? 0 : -1;
       const select = (nr = r, nc = c) => {
-        if (!t.rows[nr]?.[nc]) return;
+        if (!tbl.rows[nr]?.[nc]) return;
         state.selected = [nr, nc];
         refresh();
         (table.rows[nr]?.cells[nc] as HTMLElement | undefined)?.focus();
@@ -232,9 +234,9 @@ function renderTable(data: PageData) {
       });
     });
   });
-  const area = state.layout.region ? "Table area marked by you" : areaFor(data) ? "Table area found automatically" : "Whole page";
-  const parts = [area, `${t.columnCount} column${t.columnCount === 1 ? "" : "s"}`, `${t.rows.length} row${t.rows.length === 1 ? "" : "s"} on this page`];
-  if (flagged) parts.push(`${flagged} cell${flagged === 1 ? "" : "s"} to check (highlighted)`);
+  const area = state.layout.region ? t("areaMarked") : areaFor(data) ? t("areaAuto") : t("areaWhole");
+  const parts = [area, t("columns", { n: tbl.columnCount }), t("rowsOnPage", { n: tbl.rows.length })];
+  if (flagged) parts.push(t("cellsToCheck", { n: flagged }));
   $("summary").textContent = parts.join(" · ");
 }
 
@@ -328,7 +330,7 @@ function detect() {
   state.selected = null;
   refresh();
   if (data.words.length && state.layout.columns.length === 0) {
-    toast("Couldn't find clear columns here. Mark just the table area, or click to add dividers yourself.");
+    toast(t("noColumns"));
   }
 }
 
@@ -342,7 +344,7 @@ async function exportCSV() {
     let done = 0;
     for (const file of state.files) {
       for (let n = 1; n <= file.doc.numPages; n++) {
-        status.textContent = `Reading page ${++done} of ${total}…`;
+        status.textContent = t("reading", { done: ++done, total });
         const data = await loadPage(file, n);
         results.push({ file: file.name, page: n, table: buildTable(data.words, areaFor(data), state.layout.columns) });
       }
@@ -355,15 +357,15 @@ async function exportCSV() {
     });
     if (rows.length === 0) {
       status.textContent = "";
-      return toast("No table text was found inside the marked area on any page.");
+      return toast(t("noTableText"));
     }
     const base = state.files.length === 1 ? state.files[0].name.replace(/\.pdf$/i, "") : "tables";
     download(`${base}.csv`, toCSV(rows, $<HTMLInputElement>("optBom").checked), "text/csv;charset=utf-8");
-    status.textContent = `${rows.length} rows from ${total} page${total === 1 ? "" : "s"}.`;
+    status.textContent = t("exported", { rows: rows.length, pages: total });
   } catch (err) {
     console.error(err);
     status.textContent = "";
-    toast("Something went wrong while reading the pages. Try again, or open fewer files at once.");
+    toast(t("exportError"));
   } finally {
     button.disabled = false;
   }
@@ -430,7 +432,7 @@ $("sample").addEventListener("click", async () => {
     if (!res.ok) throw new Error();
     openFiles([new File([await res.blob()], "sample-statement.pdf", { type: "application/pdf" })]);
   } catch {
-    toast("Couldn't load the sample PDF. Check your connection and try again.");
+    toast(t("sampleError"));
   }
 });
 $("clearColumns").addEventListener("click", () => { state.layout.columns = []; refresh(); });
@@ -447,9 +449,10 @@ $<HTMLInputElement>("layoutInput").addEventListener("change", async (e) => {
     state.layout = parseLayout(await file.text());
     state.selected = null;
     refresh();
-    toast("Layout loaded.");
+    toast(t("layoutLoaded"));
   } catch (err) {
-    toast(err instanceof SyntaxError ? "That file isn't valid JSON." : (err as Error).message);
+    const msg = (err as Error).message;
+    toast(err instanceof SyntaxError ? t("badJson") : msg === en("notLayout") ? t("notLayout") : msg === en("badArea") ? t("badArea") : msg);
   }
 });
 let resizeTimer = 0;
