@@ -105,3 +105,21 @@ test("total rows are left out of the preview and the export when asked", async (
   expect(csv).toContain("Groceries");
   expect(csv).not.toMatch(/Subtotal|VAT|Total/);
 });
+
+test.describe("Korean browser language", () => {
+  test.use({ locale: "ko-KR" });
+
+  test("the interface, summary and messages are in Korean", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "ko");
+    await expect(page.locator("#openButton")).toHaveText("PDF 열기");
+    await expect(page.locator(".drop-title")).toHaveText("PDF 파일을 여기에 끌어다 놓으세요");
+    await page.click("#sample");
+    await expect(page.locator("#summary")).toContainText("자동으로 찾은 표 영역");
+    await expect(page.locator("#summary")).toContainText("3열");
+    await expect(page.locator("#pageLabel")).toHaveText("1 / 2 페이지");
+    await expect(page.locator("label:has(#optHeader)")).toContainText("머리글");
+    await page.setInputFiles("#fileInput", { name: "sample-statement.pdf", mimeType: "application/pdf", buffer: readFileSync("public/sample.pdf") });
+    await expect(page.locator("#toast")).toContainText("이미 열려 있습니다");
+  });
+});

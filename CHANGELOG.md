@@ -4,6 +4,7 @@
 
 - New export option **Join wrapped lines to the row above** (on by default): a line that wraps onto its own row is appended to the cell above it. The preview shows the same result. Turn it off to keep wrapped lines as separate rows.
 - New export option **Leave out total rows** (off by default): rows starting with Total, Subtotal, VAT, Tax, 합계, 소계, 총계 or 부가세 are left out of the preview and the CSV.
+- The interface is shown in Korean when the browser language is Korean (buttons, hints and messages). Other languages still see English.
 
 ## 0.1.1 — 2026-12-28
 

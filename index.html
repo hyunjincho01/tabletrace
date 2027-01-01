@@ -12,29 +12,29 @@
     <header class="bar">
       <h1>TableTrace</h1>
       <div id="fileNav" class="nav" hidden>
-        <select id="fileSelect" aria-label="File"></select>
-        <button id="prevPage" aria-label="Previous page">‹</button>
+        <select id="fileSelect" data-i18n-aria="file" aria-label="File"></select>
+        <button id="prevPage" data-i18n-aria="prevPage" aria-label="Previous page">‹</button>
         <span id="pageLabel"></span>
-        <button id="nextPage" aria-label="Next page">›</button>
+        <button id="nextPage" data-i18n-aria="nextPage" aria-label="Next page">›</button>
       </div>
       <div class="actions">
-        <button id="closeFile" hidden>Close this file</button>
-        <button id="openButton" class="primary">Open PDFs</button>
+        <button id="closeFile" hidden data-i18n="closeFile">Close this file</button>
+        <button id="openButton" class="primary" data-i18n="openPdfs">Open PDFs</button>
       </div>
       <input id="fileInput" type="file" accept="application/pdf,.pdf" multiple hidden />
     </header>
 
     <main id="empty" class="empty">
       <div id="dropZone" class="drop">
-        <p class="drop-title">Drop PDF files here</p>
-        <p>or <button id="openLink" class="link">choose files</button> · <button id="sample" class="link">try a sample statement</button></p>
-        <p class="muted">Files stay on your computer. Works with PDFs that contain text, not scanned images.</p>
+        <p class="drop-title" data-i18n="dropTitle">Drop PDF files here</p>
+        <p><span data-i18n="or">or</span> <button id="openLink" class="link" data-i18n="chooseFiles">choose files</button> · <button id="sample" class="link" data-i18n="trySample">try a sample statement</button></p>
+        <p class="muted" data-i18n="staysLocal">Files stay on your computer. Works with PDFs that contain text, not scanned images.</p>
       </div>
     </main>
 
     <main id="work" class="work" hidden>
       <section class="pane page-pane">
-        <p class="hint">The table area is found automatically. To change it, drag a box around the table. Click inside it to add a column divider; drag a divider to move it; double-click a divider to remove it.</p>
+        <p class="hint" data-i18n="hint">The table area is found automatically. To change it, drag a box around the table. Click inside it to add a column divider; drag a divider to move it; double-click a divider to remove it.</p>
         <div id="pageWrap" class="page-wrap">
           <canvas id="pageCanvas"></canvas>
           <svg id="overlay" class="overlay"></svg>
@@ -43,33 +43,33 @@
 
       <section class="pane table-pane">
         <div class="row">
-          <button id="detect">Find columns</button>
-          <button id="autoArea">Find table automatically</button>
-          <button id="clearColumns">Remove dividers</button>
+          <button id="detect" data-i18n="findColumns">Find columns</button>
+          <button id="autoArea" data-i18n="findTable">Find table automatically</button>
+          <button id="clearColumns" data-i18n="removeDividers">Remove dividers</button>
         </div>
         <p id="summary" class="summary"></p>
         <p id="pageMessage" class="message" hidden></p>
         <div class="table-scroll"><table id="preview"></table></div>
 
         <fieldset class="export">
-          <legend>Export all pages</legend>
-          <label><input type="checkbox" id="optHeader" checked /> First row is a header (repeats on later pages are removed)</label>
-          <label><input type="checkbox" id="optJoin" checked /> Join wrapped lines to the row above</label>
-          <label><input type="checkbox" id="optTotals" /> Leave out total rows (Total, Subtotal, VAT, Tax)</label>
-          <label><input type="checkbox" id="optSource" /> Add file name and page number columns</label>
-          <label><input type="checkbox" id="optBom" checked /> Make it open correctly in Excel</label>
+          <legend data-i18n="exportAll">Export all pages</legend>
+          <label><input type="checkbox" id="optHeader" checked /> <span data-i18n="optHeader">First row is a header (repeats on later pages are removed)</span></label>
+          <label><input type="checkbox" id="optJoin" checked /> <span data-i18n="optJoin">Join wrapped lines to the row above</span></label>
+          <label><input type="checkbox" id="optTotals" /> <span data-i18n="optTotals">Leave out total rows (Total, Subtotal, VAT, Tax)</span></label>
+          <label><input type="checkbox" id="optSource" /> <span data-i18n="optSource">Add file name and page number columns</span></label>
+          <label><input type="checkbox" id="optBom" checked /> <span data-i18n="optBom">Make it open correctly in Excel</span></label>
           <div class="row">
-            <button id="download" class="primary">Download CSV</button>
+            <button id="download" class="primary" data-i18n="downloadCsv">Download CSV</button>
             <span id="exportStatus" class="muted"></span>
           </div>
         </fieldset>
 
         <fieldset class="export">
-          <legend>Reuse this layout</legend>
-          <p class="muted">Save the table area and dividers, then load them next time you get the same kind of PDF.</p>
+          <legend data-i18n="reuseLayout">Reuse this layout</legend>
+          <p class="muted" data-i18n="reuseHelp">Save the table area and dividers, then load them next time you get the same kind of PDF.</p>
           <div class="row">
-            <button id="saveLayout">Save layout</button>
-            <button id="loadLayout">Load layout</button>
+            <button id="saveLayout" data-i18n="saveLayout">Save layout</button>
+            <button id="loadLayout" data-i18n="loadLayout">Load layout</button>
             <input id="layoutInput" type="file" accept=".json,application/json" hidden />
           </div>
         </fieldset>
@@ -77,7 +77,7 @@
     </main>
 
     <footer class="foot muted">
-      Open source (MIT) · <a href="https://github.com/hyunjincho01/tabletrace">Source code</a> · Uses <a href="./third-party/pdfjs-LICENSE.txt">PDF.js (Apache-2.0)</a>
+      <span data-i18n="footOpen">Open source (MIT) · </span><a data-i18n="footSource" href="https://github.com/hyunjincho01/tabletrace">Source code</a><span data-i18n="footUses"> · Uses </span><a href="./third-party/pdfjs-LICENSE.txt">PDF.js (Apache-2.0)</a>
     </footer>
     <p id="toast" class="toast" role="alert" hidden></p>
     <script type="module" src="/src/main.ts"></script>

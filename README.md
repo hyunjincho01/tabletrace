@@ -85,7 +85,7 @@ To build the static site: `npm run build`. The `dist/` folder can be served from
 - Password-protected PDFs must be unlocked first.
 - Marking the table area and moving dividers need a mouse or trackpad. Opening files, checking cells and exporting work with the keyboard.
 - Built for desktop screens.
-- The interface is in English.
+- The interface is in English, or in Korean when your browser language is Korean.
 
 See [ROADMAP.md](ROADMAP.md) for what's planned.
 
