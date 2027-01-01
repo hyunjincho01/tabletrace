@@ -380,11 +380,11 @@ function download(name: string, text: string, type: string) {
 
 let toastTimer = 0;
 function toast(text: string) {
-  const t = $("toast");
-  t.textContent = text;
-  t.hidden = false;
+  const box = $("toast");
+  box.textContent = text;
+  box.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => (t.hidden = true), 6000);
+  toastTimer = window.setTimeout(() => (box.hidden = true), 6000);
 }
 
 function renderFileSelect() {
